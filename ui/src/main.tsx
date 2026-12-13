@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
 import {
   Send, Building2, CalendarDays, ChartNoAxesColumnIncreasing, Check, CheckCircle2, Clock3,
-  Layers3, MessagesSquare, Pencil, Plus, SlidersHorizontal, Sun, X,
+  Layers3, MessagesSquare, Pencil, Plus, SlidersHorizontal, Sun, Trash2, X,
 } from 'lucide-react';
 import { CandidateTimes, DateFields, HourSelect, RoomPicker } from './controls';
 import { ComparisonCard, ExportDialog, RankingCard, ResultCard } from './results';
@@ -76,14 +76,22 @@ const ChatTitle = observer(function ChatTitle() {
 const ChatMenu = observer(function ChatMenu() {
   const { locale, t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const dialogTitle = useId();
+  const dialogDescription = useId();
   const active = workspace.activeChat.id;
   const timestamp = new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
+  useLayoutEffect(() => {
+    if (deleteTarget) dialog.current?.showModal();
+  }, [deleteTarget]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || deleteTarget) return;
     function dismiss(event: PointerEvent) {
       if (event.target instanceof Node && !anchor.current?.contains(event.target)) setOpen(false);
     }
@@ -99,7 +107,7 @@ const ChatMenu = observer(function ChatMenu() {
       document.removeEventListener('pointerdown', dismiss);
       document.removeEventListener('keydown', escape);
     };
-  }, [open]);
+  }, [open, deleteTarget]);
 
   return <div className="chat-history" ref={anchor} onBlur={event => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -110,7 +118,7 @@ const ChatMenu = observer(function ChatMenu() {
     </button>
     {open && <nav id={id} className="chat-history-menu" aria-label={t('recentChats')}>
       {workspace.storageUnavailable && <p className="small warning-text chat-storage-notice">{t('chatStorageUnavailable')}</p>}
-      <ul>{workspace.recentChats.map(chat => <li key={chat.id}>
+      <ul>{workspace.recentChats.map(chat => <li key={chat.id} className="chat-history-row">
         <button type="button" className="chat-history-item" aria-current={chat.id === active ? 'true' : undefined}
           onClick={() => {
             workspace.openChat(chat.id);
@@ -120,8 +128,28 @@ const ChatMenu = observer(function ChatMenu() {
           <span><strong>{chat.chatTitle}</strong>{chat.hasContent && <small>{timestamp.format(chat.updatedAt)}</small>}</span>
           {chat.id === active && <Check size={16} aria-hidden="true" />}
         </button>
+        {(chat.hasContent || chat.conditionDraft) && <button type="button" className="icon-button chat-delete-button"
+          aria-label={t('deleteNamedChat', { name: chat.chatTitle })} title={t('deleteChat')} aria-haspopup="dialog"
+          onClick={() => setDeleteTarget({ id: chat.id, name: chat.chatTitle })}>
+          <Trash2 size={16} aria-hidden="true" />
+        </button>}
       </li>)}</ul>
     </nav>}
+    {deleteTarget && <dialog ref={dialog} className="chat-delete-dialog" aria-labelledby={dialogTitle}
+      aria-describedby={dialogDescription} onClose={event => {
+        if (event.currentTarget.returnValue === 'delete') {
+          workspace.deleteChat(deleteTarget.id);
+          trigger.current?.focus({ preventScroll: true });
+        }
+        setDeleteTarget(null);
+      }}>
+      <h2 id={dialogTitle}>{t('deleteChatTitle')}</h2>
+      <p id={dialogDescription}>{t('deleteChatDescription', { name: deleteTarget.name })}</p>
+      <form method="dialog" className="dialog-actions">
+        <button type="submit" className="button secondary" value="cancel">{t('cancel')}</button>
+        <button type="submit" className="button destructive" value="delete">{t('deleteChat')}</button>
+      </form>
+    </dialog>}
   </div>;
 });
 

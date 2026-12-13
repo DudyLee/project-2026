@@ -590,10 +590,11 @@ export class Workspace {
   uiLocale = storedLocale();
   storageUnavailable = false;
   private chats = new Map<string, ChatSession>();
+  private chatAutosaves = new Map<string, () => void>();
   private activeId = '';
 
   constructor() {
-    makeAutoObservable(this, {}, { autoBind: true });
+    makeAutoObservable<this, 'chatAutosaves'>(this, { chatAutosaves: false }, { autoBind: true });
     this.restoreChats();
   }
 
@@ -621,9 +622,7 @@ export class Workspace {
 
   newChat() {
     if (!this.activeChat.hasContent && !this.activeChat.conditionDraft) return;
-    const chat = new ChatSession(this, this.newChatId());
-    this.track(chat);
-    this.openChat(chat.id);
+    this.startChat();
   }
 
   openChat(id: string) {
@@ -631,6 +630,19 @@ export class Workspace {
     this.chats.get(this.activeId)?.closeEditors();
     this.activeId = id;
     this.writeStorage(ACTIVE_CHAT_STORAGE, id);
+  }
+
+  deleteChat(id: string) {
+    if (!this.chats.has(id)) return;
+    this.chatAutosaves.get(id)?.();
+    this.chatAutosaves.delete(id);
+    this.chats.delete(id);
+    this.writeStorage(CHAT_STORAGE + id, null);
+
+    if (id !== this.activeId) return;
+    const next = this.recentChats[0];
+    if (next) this.openChat(next.id);
+    else this.startChat();
   }
 
   setLocale(locale: Locale) {
@@ -641,6 +653,12 @@ export class Workspace {
 
   private newChatId() {
     return globalThis.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  private startChat() {
+    const chat = new ChatSession(this, this.newChatId());
+    this.track(chat);
+    this.openChat(chat.id);
   }
 
   private restoreChats() {
@@ -671,7 +689,7 @@ export class Workspace {
 
   private track(chat: ChatSession) {
     this.chats.set(chat.id, chat);
-    reaction(() => JSON.stringify(chat.snapshot), snapshot => {
+    const stopAutosave = reaction(() => JSON.stringify(chat.snapshot), snapshot => {
       if (chat.hasContent) {
         chat.updatedAt = Date.now();
         this.writeStorage(CHAT_STORAGE + chat.id, JSON.stringify({ updatedAt: chat.updatedAt, snapshot }));
@@ -679,6 +697,7 @@ export class Workspace {
         this.writeStorage(CHAT_STORAGE + chat.id, null);
       }
     });
+    this.chatAutosaves.set(chat.id, stopAutosave);
   }
 
   private writeStorage(key: string, value: string | null) {

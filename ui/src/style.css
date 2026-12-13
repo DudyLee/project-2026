@@ -98,16 +98,21 @@ h1, h2, h3, p { margin: 0; }
   display: grid; gap: 2px; list-style: none; margin: 0; padding: 0;
   max-height: min(55dvh, 360px); overflow: auto; overscroll-behavior: contain;
 }
+.chat-history-row { display: flex; align-items: center; border-radius: 6px; }
+.chat-history-row:hover, .chat-history-row:has(.chat-history-item[aria-current]) { background: var(--green-soft); }
 .chat-history-item {
-  width: 100%; min-height: 39px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  flex: 1; min-width: 0; min-height: 39px; align-self: stretch;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
   padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left;
 }
-.chat-history-item:hover, .chat-history-item[aria-current] { background: var(--green-soft); }
 .chat-history-item:focus-visible { outline-offset: -2px; }
 .chat-history-item > span { min-width: 0; }
 .chat-history-item strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
 .chat-history-item small { display: block; margin-top: 2px; color: var(--muted); font-size: .72rem; }
 .chat-history-item svg { flex-shrink: 0; color: var(--green-dark); }
+.chat-delete-button { flex: 0 0 36px; height: 36px; margin-inline-end: 3px; }
+.chat-delete-button:hover, .chat-delete-button:focus-visible { background: #fbecea; color: #a12620; }
+.chat-delete-button:focus-visible { outline-offset: -2px; }
 .chat-storage-notice { padding: 5px 8px; }
 .service-status { color: #276655; font-size: .77rem; font-weight: 620; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .model-status { position: relative; }
@@ -215,6 +220,8 @@ h1, h2, h3, p { margin: 0; }
 .primary { background: var(--green-dark); color: #fff; }
 .secondary { background: #fff; border-color: var(--border); color: #28483e; }
 .secondary:hover:enabled { background: #f0f7f3; border-color: #b6d0c2; }
+.destructive { background: #a12620; color: #fff; }
+.destructive:hover:enabled { background: #82211b; }
 .icon-button { width: 33px; height: 33px; border: 0; background: transparent; color: #4a6559; border-radius: 8px; }
 .icon-button:hover { background: #e8f2ec; color: var(--ink); }
 .text-button { padding: 0; border: 0; background: transparent; color: #226452; font-weight: 670; font-size: .81rem; }
@@ -539,10 +546,11 @@ select.field {
 }
 .prediction-export-dialog:not([open]) { display: none; }
 .prediction-export-dialog::backdrop { background: #12282170; }
-.export-dialog { max-width: min(440px, calc(100% - 25px)); width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 16px; color: var(--ink); padding: 21px; box-shadow: 0 24px 65px #102a2066; }
-.export-dialog::backdrop { background: #12282170; }
-.export-dialog h2 { font-size: 1.17rem; margin-bottom: 4px; }
-.export-dialog > p { color: var(--muted); font-size: .88rem; }
+.export-dialog, .chat-delete-dialog { max-width: min(440px, calc(100% - 25px)); width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 16px; color: var(--ink); padding: 21px; box-shadow: 0 24px 65px #102a2066; }
+.export-dialog::backdrop, .chat-delete-dialog::backdrop { background: #12282170; }
+.export-dialog h2, .chat-delete-dialog h2 { font-size: 1.17rem; margin-bottom: 4px; }
+.export-dialog > p, .chat-delete-dialog > p { color: var(--muted); font-size: .88rem; }
+.chat-delete-dialog > p { overflow-wrap: anywhere; line-height: 1.5; margin: 8px 0 16px; }
 .export-dialog fieldset { display: flex; flex-wrap: wrap; gap: 7px; border: 0; margin: 14px 0; padding: 0; }
 .export-dialog legend { font-size: .85rem; font-weight: 670; margin-bottom: 6px; }
 .export-dialog label { background: #f3f8f5; border: 1px solid var(--border); border-radius: 6px; padding: 5px; font-size: .87rem; }
