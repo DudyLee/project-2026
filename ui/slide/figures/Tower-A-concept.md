@@ -1,0 +1,7 @@
+# Tower A concept illustration
+
+The built-in OpenAI ImageGen tool generated [this conceptual illustration](Tower-A-concept.png) for slide 11 of the CIVL 5220 group presentation. The curves illustrate the role of the models. The project report contains the quantitative results.
+
+## Generation prompt
+
+Create a square, wordless editorial illustration for the right half of a white architecture research slide. Show one connected idea: sunlight falls across angled dark blue photovoltaic louvers outside a cutaway room in a white midrise residence, simulated daylight and energy data become predictions, and a designer explores them in a conversational interface. Compose a strong diagonal from the sunlit facade at upper left to a large open laptop at lower right. Show the louvers as thin horizontal slats with subtle solar cell grids and cast warm parallel bands of light on the floor. A small, orderly field of teal and amber data points flows out of the room, gathering into two simple prediction curves leading toward the laptop. On its screen show two linked plots with four clear points each, a slider, and a small teal speech bubble with three dots. Use a clean architectural axonometric drawing style, precise navy outlines, soft pale blue shading, deep teal, warm golden sunlight and restrained violet. Make the scene cohesive, minimal and readable from a distance. Pure white background, slim white margins on every edge. No title, words, letters, numbers, logos, legend, decorative panels, robots or people.
