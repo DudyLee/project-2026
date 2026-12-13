@@ -4,12 +4,26 @@ This course project lets you compare daylight and solar energy predictions for o
 
 ## Run locally
 
+### Quick start on the configured Mac
+
+Paste these commands into a terminal from the repository root. They use the Node.js installation and temporary Python environment already set up on this Mac. If the UI is already running, skip straight to the link below.
+
+```bash
+cd ui
+export PATH="$HOME/.nvm/versions/node/v22.17.0/bin:$PATH"
+npm run build && /private/tmp/pvsd-ui-runtime/bin/python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+```
+
+When the server is ready, open [http://localhost:8000](http://localhost:8000) and click **Try an example** to run your first prediction. Keep the terminal open while you use the UI. Press **Ctrl+C** to stop the server.
+
+If the temporary Python environment has been cleared or you are on another machine, use the first-time setup below.
+
+### First-time setup
+
 You need the Python 3.11 model environment defined in [environment.yml](../environment.yml), Node.js 22.17 or later, and these two local data files.
 
 - `ui/dataset/SEND_BIM_476Rooms.csv`
 - `ui/dataset/SEND_ML_BIM_EPW_07-18.csv`
-
-### First-time setup
 
 Run the following from the repository root.
 
@@ -22,22 +36,28 @@ python -m server.catalog
 npm ci
 ```
 
-If you already have the project’s model environment, activate it and start with `cd ui`.
+After setup, continue to **Start a preview** in the same terminal.
 
 ### Start a preview
 
-From `ui/`, build the frontend and start the server. This serves the webpage and prediction API from the same process.
+If you already completed setup and are opening a new terminal, run these commands from the repository root.
 
 ```bash
-npm run build
-python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+conda activate ./.conda/envs/pvsd-ml-v1
+cd ui
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and click **Try an example** to run your first prediction.
+From `ui/`, build the frontend and start the server. It serves both the webpage and the prediction API.
+
+```bash
+npm run build && python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000).
 
 ### Develop with Vite
 
-Run the Uvicorn command above in one terminal. In another terminal, start Vite from `ui/`.
+Keep the Uvicorn server running in one terminal. In another terminal, start Vite from `ui/`.
 
 ```bash
 npm run dev
@@ -88,22 +108,22 @@ English and Simplified Chinese chat prompts, clarification controls, and result 
 Ask for one main operation per message. Start with a room and time, then inspect, compare, or refine the results. You can ask for help or change the reply language at any point.
 
 
-| Theme                         | Operation                          | Example request                                                                          | What happens                                                                                                                                                                      |
-| ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Run predictions**           | Find a room                        | “Help me find a room on floor 5.”                                                      | Shows matching rooms and a picker. You can provide the date and hour in the same message or later.                                                                                |
-|                               | Run a prediction                   | “Predict BM223 for June 15 at 2 pm, balanced.”                                         | Predicts all four angles for the room and hour. The preference is optional.                                                                                                       |
-|                               | Change conditions                  | “Try 3 pm instead.”                                                                    | Carries forward the confirmed room and date and adds a new result card. You can also change the room or date.                                                                     |
-| **Inspect results**           | Show or hide chart metrics         | “Show only PV energy and useful daylight.” or “Restore all metrics.”                 | Changes which lines appear in the predicted metrics chart.                                                                                                                        |
-|                               | Inspect an angle or open the table | “Highlight 60°.” or “Open the values table.”                                        | Highlights the angle across both charts or expands the values table. Say “Close the values table” to collapse it.                                                               |
-|                               | Explain a result                   | “Why is this angle recommended?” or “Why is P10 lower at 60° than 0°?”             | Uses the referenced prediction. When you name a metric and angles, it focuses on their values and difference. **Explain** in the card header explains the current recommendation. |
-| **Compare results**           | Compare angles                     | “Compare 0° and 60° on daylight.”                                                    | Compares the four daylight metrics. Name a metric such as P10 for one row, or ask without a metric to show all five.                                                              |
-|                               | Compare scenarios                  | “Compare this with 3 pm for useful daylight.”                                          | Uses a matching result or predicts the requested scenario, then compares the selected metrics at the same angles.                                                                 |
-| **Filter and rank angles**    | Set a limit and sort               | “Which angle generates the most PV with at least 40% coverage at 300 lux?”             | Filters the active prediction using the requested threshold, then sorts by PV energy. If none qualify, shows the closest angle and the shortfall.                                 |
-| **Refine the recommendation** | Choose a preset preference         | “Use daylight first.”                                                                  | Updates the active recommendation or sets the preference for the next prediction if the chat has no result yet. The presets are Power first, Daylight first, and Balanced.        |
-|                               | Customize scoring                  | “Use 70% useful daylight and 30% coverage at 300 lux.” | Opens the **Custom** editor on the relevant result card with the proposed weights. Preview the recommendation, then apply the rule. |
-| **Export results**            | Export a result                    | “Export 30° and 60° as JSON.”                                                        | Opens the export dialog with the requested angles checked and the format highlighted. CSV and JSON are available.                                                                 |
-| **Help and language**         | Ask about the project              | “What is P10?” or “Where does the weather data come from?”                           | Answers using project information about metrics, scoring, room coverage, weather, or supported dates and hours.                                                                   |
-|                               | Change the reply language          | “Please reply in Chinese.”                                                             | Changes the conversation language for this chat. You can include the language request with another operation.                                                                     |
+| Theme                         | Operation                          | Example request                                                              | What happens                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Run predictions**           | Find a room                        | “Help me find a room on floor 5.”                                          | Shows matching rooms and a picker. You can provide the date and hour in the same message or later.                                                                                |
+|                               | Run a prediction                   | “Predict BM223 for June 15 at 2 pm, balanced.”                             | Predicts all four angles for the room and hour. The preference is optional.                                                                                                       |
+|                               | Change conditions                  | “Try 3 pm instead.”                                                        | Carries forward the confirmed room and date and adds a new result card. You can also change the room or date.                                                                     |
+| **Inspect results**           | Show or hide chart metrics         | “Show only PV energy and useful daylight.” or “Restore all metrics.”     | Changes which lines appear in the predicted metrics chart.                                                                                                                        |
+|                               | Inspect an angle or open the table | “Highlight 60°.” or “Open the values table.”                            | Highlights the angle across both charts or expands the values table. Say “Close the values table” to collapse it.                                                               |
+|                               | Explain a result                   | “Why is this angle recommended?” or “Why is P10 lower at 60° than 0°?” | Uses the referenced prediction. When you name a metric and angles, it focuses on their values and difference. **Explain** in the card header explains the current recommendation. |
+| **Compare results**           | Compare angles                     | “Compare 0° and 60° on daylight.”                                        | Compares the four daylight metrics. Name a metric such as P10 for one row, or ask without a metric to show all five.                                                              |
+|                               | Compare scenarios                  | “Compare this with 3 pm for useful daylight.”                              | Uses a matching result or predicts the requested scenario, then compares the selected metrics at the same angles.                                                                 |
+| **Filter and rank angles**    | Set a limit and sort               | “Which angle generates the most PV with at least 40% coverage at 300 lux?” | Filters the active prediction using the requested threshold, then sorts by PV energy. If none qualify, shows the closest angle and the shortfall.                                 |
+| **Refine the recommendation** | Choose a preset preference         | “Use daylight first.”                                                      | Updates the active recommendation or sets the preference for the next prediction if the chat has no result yet. The presets are Power first, Daylight first, and Balanced.        |
+|                               | Customize scoring                  | “Use 70% useful daylight and 30% coverage at 300 lux.”                     | Opens the **Custom** editor on the relevant result card with the proposed weights. Preview the recommendation, then apply the rule.                                               |
+| **Export results**            | Export a result                    | “Export 30° and 60° as JSON.”                                            | Opens the export dialog with the requested angles checked and the format highlighted. CSV and JSON are available.                                                                 |
+| **Help and language**         | Ask about the project              | “What is P10?” or “Where does the weather data come from?”               | Answers using project information about metrics, scoring, room coverage, weather, or supported dates and hours.                                                                   |
+|                               | Change the reply language          | “Please reply in Chinese.”                                                 | Changes the conversation language for this chat. You can include the language request with another operation.                                                                     |
 
 Follow-ups such as “this one” use the active result. Jump to a card from the prediction rail, use a card’s controls, or name a room, date, or hour to refer to a specific result. If multiple cards match, the chat asks you to choose. When comparing scenarios, use their raw values because each scenario’s preference scores are scaled to its own best angles.
 
