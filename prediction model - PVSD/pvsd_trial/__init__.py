@@ -6,7 +6,7 @@ import sys
 from .trial_v0_2 import (ANGLES, RAW_FEATURES, INPUT_FEATURES, ROOM_FEATURES, TARGETS,
     FRACTIONS, IDENTIFIERS, encode_inputs, predict_target, sha256, read_conditions)
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.2.0"
 DEFAULT_MODEL = ROOT / "models/trial_v0_2"
 

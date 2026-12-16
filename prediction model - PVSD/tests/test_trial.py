@@ -73,11 +73,11 @@ class TrialTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='.trial-test-', dir=ROOT) as temporary:
             output = Path(temporary) / 'predictions.csv'
             command = [sys.executable, '-m', 'pvsd_trial', '--input',
-                       'pvsd_trial/examples/trial_v0_2/input.csv', '--output', str(output)]
-            completed = subprocess.run(command, cwd=ROOT.parent, capture_output=True, text=True)
+                       'examples/trial_v0_2/input.csv', '--output', str(output)]
+            completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assert_predictions(pd.read_csv(output), self.expected)
-            repeated = subprocess.run(command, cwd=ROOT.parent, capture_output=True, text=True)
+            repeated = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(repeated.returncode, 2)
             self.assertIn('Output exists', repeated.stderr)
 

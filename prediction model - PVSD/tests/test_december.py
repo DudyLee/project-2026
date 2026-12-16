@@ -3,9 +3,9 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from pvsd_trial.scripts.december_metrics import choose_angles, decisions, score_choices
-from pvsd_trial.scripts.december_study import DEV, REFERENCE, TEST, validate_split
-from pvsd_trial.scripts.methods import STUDY, outer_splits
+from scripts.december_metrics import choose_angles, decisions, score_choices
+from scripts.december_study import DEV, REFERENCE, TEST, validate_split
+from scripts.methods import STUDY, outer_splits
 
 
 class EvaluationTests(unittest.TestCase):

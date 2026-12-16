@@ -3,7 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
-!/pvsd_trial/
+!/prediction model - PVSD/
 __pycache__/
 *.py[cod]
 
