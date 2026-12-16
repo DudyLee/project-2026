@@ -1,6 +1,6 @@
 # Tower A PVSD：机器学习方法与结果
 
-基于建筑年度逐时模拟数据，输入房间 BIM 特征、时间、天气和候选百叶角度，分别预测五项采光及发电指标。仓库提供方法代码、实验结果、0.2 预测接口及可回退的 0.1 模型包。复现实验使用 [ui/dataset](ui/dataset) 中的已有数据。
+基于建筑年度逐时模拟数据，输入房间 BIM 特征、时间、天气和候选百叶角度，分别预测五项采光及发电指标。仓库提供方法代码、实验结果、0.2 预测接口及可回退的 0.1 模型包。复现实验使用 [数据集](<User Interface of LouverLens/dataset>) 中的已有数据。网页界面的启动步骤见 [LouverLens 界面说明](<User Interface of LouverLens/README.md>)。
 
 ## 文档与结果
 
@@ -108,13 +108,13 @@ python -m scripts.december_study --figures --benchmark --output runs/december_fi
 完整对比实验使用相同的合并表，字段见[方法说明](METHODS.md)。可先检查数据。
 
 ```bash
-python scripts/train.py --source ui/dataset/SEND_ML_BIM_EPW_07-18.csv --preflight
+python scripts/train.py --source "User Interface of LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv" --preflight
 ```
 
 执行两类开发验证并拟合全7房间模型：
 
 ```bash
-python scripts/train.py --source ui/dataset/SEND_ML_BIM_EPW_07-18.csv --output runs/reproduction
+python scripts/train.py --source "User Interface of LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv" --output runs/reproduction
 ```
 
 如需复评已观察的三个测试房间，加`--evaluate-test`。所有模型先固定，再统一预测测试输入，最后才读取测试标签评分。可以用`--versions 8 11`指定版本；新运行必须使用不存在的输出目录。

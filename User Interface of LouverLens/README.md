@@ -9,7 +9,7 @@ This course project lets you compare daylight and solar energy predictions for o
 Paste these commands into a terminal from the repository root. They use the Node.js installation and temporary Python environment already set up on this Mac. If the UI is already running, skip straight to the link below.
 
 ```bash
-cd ui
+cd "User Interface of LouverLens"
 export PATH="$HOME/.nvm/versions/node/v22.17.0/bin:$PATH"
 npm run build && /private/tmp/pvsd-ui-runtime/bin/python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
 ```
@@ -20,17 +20,17 @@ If the temporary Python environment has been cleared or you are on another machi
 
 ### First-time setup
 
-You need the Python 3.11 model environment defined in [environment.yml](../environment.yml), Node.js 22.17 or later, and these two local data files.
+You need the Python 3.11 model environment defined in [environment.yml](../environment.yml), Node.js 22.17 or later, and these two files inside the UI folder.
 
-- `ui/dataset/SEND_BIM_476Rooms.csv`
-- `ui/dataset/SEND_ML_BIM_EPW_07-18.csv`
+- `dataset/SEND_BIM_476Rooms.csv`
+- `dataset/SEND_ML_BIM_EPW_07-18.csv`
 
 Run the following from the repository root.
 
 ```bash
 conda env create --prefix ./.conda/envs/pvsd-ml-v1 -f environment.yml
 conda activate ./.conda/envs/pvsd-ml-v1
-cd ui
+cd "User Interface of LouverLens"
 python -m pip install -r requirements.txt
 python -m server.catalog
 npm ci
@@ -44,10 +44,10 @@ If you already completed setup and are opening a new terminal, run these command
 
 ```bash
 conda activate ./.conda/envs/pvsd-ml-v1
-cd ui
+cd "User Interface of LouverLens"
 ```
 
-From `ui/`, build the frontend and start the server. It serves both the webpage and the prediction API.
+From the UI folder, build the frontend and start the server. It serves both the webpage and the prediction API.
 
 ```bash
 npm run build && python -m uvicorn server.app:app --host 127.0.0.1 --port 8000
@@ -57,7 +57,7 @@ Open [http://localhost:8000](http://localhost:8000).
 
 ### Develop with Vite
 
-Keep the Uvicorn server running in one terminal. In another terminal, start Vite from `ui/`.
+Keep the Uvicorn server running in one terminal. In another terminal, start Vite from the UI folder.
 
 ```bash
 npm run dev
@@ -67,7 +67,7 @@ Open the address printed by Vite. The default is [http://127.0.0.1:5173](http://
 
 ### Configure the conversation agents
 
-The backend reads `OPENROUTER_API_KEY` first. If the variable is unset, it can read a single OpenRouter key from `ui/key.md`. Git ignores `key.md` and local environment files. The credential stays on the backend.
+The backend reads `OPENROUTER_API_KEY` first. If the variable is unset, it can read a single OpenRouter key from `key.md` in the UI folder. Git ignores `key.md` and local environment files. The credential stays on the backend.
 
 To use an environment file, copy [`.env.example`](.env.example) to `.env`, fill in the key in your editor, and load the file in the terminal that will run the backend.
 
@@ -199,7 +199,7 @@ Use chat when you need a hard limit, such as â€œRequire P10 of at least 80 lux.â
 
 ## Data preparation and model coverage
 
-`python -m server.catalog` extracts **4,380 hourly records** from the 175,200-row combined source and writes `ui/dataset/weather_hourly.csv`. It uses `(DOY_1based, Hour)` as the key, checks that the five weather and solar-position values agree for all records at the same time, and validates day of year against the source hour index. It requires complete coverage from 07:00 to 18:00 each day of the 365-day simulation year.
+Run `python -m server.catalog` from the UI folder to extract **4,380 hourly records** from the 175,200-row combined source into `dataset/weather_hourly.csv`. It uses `(DOY_1based, Hour)` as the key, checks that the five weather and solar-position values agree for all records at the same time, and validates day of year against the source hour index. It requires complete coverage from 07:00 to 18:00 each day of the 365-day simulation year.
 
 At startup, the backend indexes the hourly weather table and the BIM catalog in memory. The interface labels the weather source **Original simulation weather**. No actual weather year was recorded in the data handoff. The backend indexes simulation results from the combined source when first needed and matches reference values by room ID, day of year, hour, and angle. These values come from the building simulation. The prediction result still comes from the local model.
 
@@ -209,7 +209,7 @@ To keep the data in a different local directory, run `python -m server.catalog <
 
 ## Verification
 
-Run these commands from `ui/`.
+Run these commands from the UI folder.
 
 ```bash
 python -m unittest server.test_workspace

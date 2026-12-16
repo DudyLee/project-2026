@@ -82,8 +82,8 @@ __pycache__/
 !/results/december/decisions.png
 !/results/december/residuals.png
 
-# Local prediction UI; its own ignore file excludes data and credentials.
-!/ui/
+# Prediction UI. Its own ignore file excludes credentials and generated files.
+!/User Interface of LouverLens/
 
 # Local link to the separate project report repository.
 !/BIM26-Project-Report

@@ -17,7 +17,7 @@ from pvsd_trial_v0_2 import INPUT_FEATURES, TrialPredictor
 from scripts import december_metrics as metrics
 from scripts import methods as M
 
-SOURCE = M.ROOT / "ui/dataset/SEND_ML_BIM_EPW_07-18.csv"
+SOURCE = M.ROOT / "User Interface of LouverLens" / "dataset" / "SEND_ML_BIM_EPW_07-18.csv"
 REFERENCE = M.ROOT / "results/december"
 DEV = M.STUDY["development_rooms"]
 TEST = M.STUDY["excluded_test_rooms"]
@@ -188,7 +188,7 @@ def main():
     )
     args = parser.parse_args()
     if M.sha(args.source) != M.STUDY["source_sha256"]:
-        raise ValueError("Expected the original study CSV from ui/dataset")
+        raise ValueError(f"Expected the original study CSV at {args.source}")
     out = args.output.resolve()
     if out.is_relative_to((M.ROOT / "results").resolve()) or out.exists():
         raise ValueError("Choose a new local output directory outside results/")
