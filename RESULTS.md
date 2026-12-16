@@ -1,146 +1,163 @@
-# 性能对比与结果说明
+# Model performance and validation
 
-2026-12-16 · [12 月补充实验](#12-月补充实验)分析了高照度误差、特征选择和百叶角度决策。
+December 16, 2026
 
-本研究用房间特征、时间、天气和百叶角度预测采光与PV发电量。本页以三个测试房间的结果为主要比较，开发阶段的交叉验证结果列在后文。v8–v11中的“+”表示已补齐相应输出的实验；原始版本的实验范围见[历史结果](results/history_mae.csv)。
+Trial 0.2 uses **v8 T1 for mean illuminance, F300 and PV** and **v10 X0 for P10 and FUDI**. The five regressors were fitted on seven development rooms. We selected the method for each output using scores from three additional rooms. These test results describe the rooms used for selection. Independent validation would require new rooms.
 
-## 数据划分
+[Selected models](#selected-models) · [Test results](#test-results) · [Models by output](#models-by-output) · [December experiments](#december-experiments) · [Development validation](#development-validation) · [Data and code](#data-and-code)
 
-数据来自10个代表性房间的年度逐时模拟，每个房间有0°、30°、60°、90°四种百叶角度，保留每天07:00–18:00的记录。共175,200条，每个房间17,520条。一条记录对应“一个房间、一个小时、一个角度”。
+## Test results
 
-|数据集|房间|记录数|用途|
+The chart compares six configurations on 52,560 simulated records from BM532, BM702 and BMG26. Each bar gives the mean of the three room MAEs. Lower bars indicate smaller average errors. Blue marks the configuration with the lowest mean test MAE among all candidates for that output.
+
+![Mean absolute error and sample standard deviation across three test rooms for six methods and five outputs](results/figures/test_mean_mae_sd_bar.png)
+
+The upper label gives the mean and the lower label gives ±1 sample standard deviation (SD). The SD uses the three room MAEs with a denominator of two. Shorter error bars indicate closer scores across those rooms. An error bar can extend below zero when the SD exceeds the mean, even though every MAE is nonnegative. The bars describe variation between rooms. They provide neither a confidence interval nor a range of hourly errors.
+
+Compare methods within one panel. The chart uses Wh for PV, while the tables use kWh per hourly record. Both display F300 and FUDI errors in percentage points (pp).
+
+## Selected models
+
+We compared unrounded mean test MAEs across all eligible v8–v11 configurations, separately for each output. Worst-room MAE, SD and development scores provide additional context. Only mean test MAE determined the selection.
+
+| Output | Selected method | Model and target | Mean test MAE | Worst-room MAE |
+|---|---|---|---:|---:|
+|Mean illuminance (lux)|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|F1 · XGBoost with log1p|59.53|97.39|
+|P10 (lux)|[v10 X0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L131-L131)|F2 · XGBoost with log1p, direct P10|11.38|22.76|
+|F300 (pp)|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|F1 · HistGB on the original scale|5.21|11.32|
+|FUDI (pp)|[v10 X0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L131-L131)|F2 · XGBoost with log1p|6.81|12.63|
+|PV (kWh per record)|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|F1 · HistGB on the original scale|0.00310|0.00422|
+
+### How trial 0.2 predicts each output
+
+Each output has its own fitted estimator. The three XGBoost models use 150 trees, squared error loss and a learning rate of 0.07. The two histogram gradient boosting (HistGB) models use 150 iterations, a learning rate of 0.07 and up to 15 leaves per tree. All five use the seven development rooms for their final fit.
+
+| Output | Inputs | Fit and prediction |
+|---|---|---|
+| Mean illuminance | F1, 21 columns | XGBoost at fixed depth 3 fits `log1p(E_mean)`. Apply `expm1` to recover lux and clip negative values to zero. |
+| P10 | F2, 24 columns | XGBoost at depth 3 fits `log1p(P10)` directly. Apply `expm1` and a zero lower bound. This regressor works independently of the predicted mean. |
+| F300 | F1, 21 columns | HistGB fits the fraction directly. Clip predictions to [0, 1]. |
+| FUDI | F2, 24 columns | XGBoost at depth 5 fits `log1p(FUDI)`. Apply `expm1` and clip to [0, 1]. |
+| PV | F1, 21 columns | HistGB fits hourly AC energy in kWh directly. Clip negative values to zero. |
+
+For P10 and FUDI, inner validation by room chose between depths 3 and 5. Both models use q as an input and keep the target independent of q scaling. See the [tree parameters](configs/tree_parameters.json) and [training code](scripts/methods.py).
+
+The [trial 0.2 package](models/trial_v0_2) reuses the five fitted estimators. The [verification record](results/trial_v0_2_verification.json) reports zero maximum absolute difference on all 175,200 records compared with the source estimators, and on the 52,560 test records compared with archived predictions. The [prediction guide](docs/trial_v0_2_usage.md) covers both the default interface and the 0.1 fallback.
+
+## Data split
+
+The annual simulations cover 10 representative rooms. For every room, the simulation retained 12 hourly records per day from 07:00 through 18:00 at each of four louver angles (0°, 30°, 60°, 90°). Each row represents one room, hour and angle. The dataset contains 17,520 rows per room and 175,200 rows in total.
+
+| Split | Rooms | Records | Use |
 |---|---|---:|---|
-|开发集|BM223、BM432、BM441、BM522、BM608、LM608、LM703|122,640|训练、调参和交叉验证|
-|测试集|BM532、BM702、BMG26|52,560|对固定后的模型评分，不参与训练、预处理拟合或调参|
+| Development | BM223, BM432, BM441, BM522, BM608, LM608, LM703 | 122,640 | Fitting, hyperparameter tuning and grouped cross-validation |
+| Test | BM532, BM702, BMG26 | 52,560 | Scoring frozen candidates and choosing a method per output |
 
-开发集内部采用两种验证：
+- **Leave one room out (LORO).** Train on six development rooms and validate on the seventh. Rotate the validation room through all seven possibilities. Tune parameters only within the six training rooms for that fold.
+- **Leave one orientation out (LOO).** Hold out all rooms in one model-axis group. The groups are posX (BM223), negY (BM432, BM441, LM608) and posY (BM522, BM608, LM703). A fold uses six training rooms and one validation room, or four training rooms and three validation rooms.
 
-- **跨房间验证**：每轮用6个开发房间训练，剩余1个房间验证，共7轮。需要调参时，再在当轮的6个房间内部按房间分组；外层留出的房间只评分。每个房间的全部小时和角度一起划分。
-- **跨朝向验证**：每轮留出一个朝向组的全部房间，用其余朝向的房间训练。三个组为posX（BM223）、negY（BM432、BM441、LM608）和posY（BM522、BM608、LM703），对应每轮6间训练／1间验证或4间训练／3间验证。这里的朝向按模型坐标定义。
+The split of six training rooms, one validation room and three test rooms describes one LORO fold. For test scoring, each candidate was fitted on all seven development rooms. All hours and angles from a given room stayed together. The three test rooms took no part in fitting, preprocessing or hyperparameter tuning. We reviewed their scores repeatedly during development.
 
-因此，“6个train＋1个val＋3个test”描述的是跨房间验证的一轮，val会轮换。测试评分所用模型则在开发阶段确定参数后，用全部7个开发房间重新拟合，再预测3个测试房间。数据按房间划分，不随机拆分同一房间的逐时记录。
+## Inputs and targets
 
-测试房间虽未参与训练或调参，但成绩已被多次查看，并影响后续研究方向。本页报告的是测试集复评结果。
+The baseline model uses 13 fields from the combined BIM, simulation and weather data. Starting with v9, some configurations also use annual shaded irradiation. The prediction interface creates the angle field from the four available settings.
 
-## 输入与预测目标
-
-基础输入为13个字段。v9及之后增加年度受遮挡入射辐射，用于构造窗地比与辐射相关特征。表中的字段来自已合并的BIM、逐时模拟和EPW数据。
-
-|类别|字段|含义与单位|
+| Input | CSV fields | Units or definition |
 |---|---|---|
-|房间面积|`Room_Area_m2`|m²|
-|玻璃面积|`Glass_Area_m2`|m²|
-|房间朝向|`Orientation_X_model`、`Orientation_Y_model`|模型坐标中的朝向分量，无量纲|
-|遮挡|`Solar_Obstruction_Ratio`|太阳遮挡比例，无量纲|
-|时间|`DOY_1based`、`Hour`|年内第几天（1–365）及小时标签|
-|百叶角度|`PVSD_Angle_deg`|0°、30°、60°、90°|
-|太阳辐射|`EPW_GHI_Wh_m2`、`EPW_DNI_Wh_m2`、`EPW_DHI_Wh_m2`|逐小时水平总辐射、法向直射辐射、水平散射辐射，Wh/m²|
-|太阳位置|`Solar_Altitude_mid_deg`、`Solar_Azimuth_mid_deg`|太阳高度角与方位角，°|
-|v9起的额外输入|`Annual_Incident_Shaded_kWh_m2`|年度受遮挡入射辐射，kWh/m²|
+| Room and glass areas | `Room_Area_m2`, `Glass_Area_m2` | m² |
+| Orientation | `Orientation_X_model`, `Orientation_Y_model` | Unit vector in the original model coordinates |
+| Obstruction | `Solar_Obstruction_Ratio` | Fraction of solar exposure obstructed |
+| Annual irradiation | `Annual_Incident_Shaded_kWh_m2` | Annual incident irradiation after shading, kWh/m² |
+| Time | `DOY_1based`, `Hour` | Day 1–365 and hour label 7–18 |
+| Louver angle | `PVSD_Angle_deg` | 0°, 30°, 60° or 90° |
+| Hourly irradiation | `EPW_GHI_Wh_m2`, `EPW_DNI_Wh_m2`, `EPW_DHI_Wh_m2` | Global horizontal, direct normal and diffuse horizontal irradiation in Wh/m² |
+| Solar position | `Solar_Altitude_mid_deg`, `Solar_Azimuth_mid_deg` | Altitude and azimuth in degrees |
 
-`Room_ID`用于关联和划分数据，不作为模型输入。楼层、窗户位置和房间进深不在当前v8–v11的输入中。日期和太阳方位角经sin/cos编码后，基础特征F0为15列；方向交互F1为21列；加入q相关特征的F2为24列；再加入百叶角度交互的B组为30列。这些是特征工程后的列数，样条模型还会在预处理时展开样条基函数。
+`Room_ID` is a join key and a grouping variable. The regressors exclude IDs, floor level, window position and room depth. The [feature definitions](METHODS.md#feature-engineering) describe cyclic encoding, solar direction terms and interactions with the louver angle.
 
-模型对每个候选角度分别预测以下五项指标：
-
-|输出字段|含义|单位与读法|
+| Output | Meaning for one hour and angle | Interpretation |
 |---|---|---|
-|`E_mean_lux`|该小时室内采样点的平均照度|lux（勒克斯），1 lux = 1 lm/m²；例如300 lux表示照度水平|
-|`E_P10_lux`|该小时空间照度分布的第10百分位数|lux；约10%的采样点照度不高于此值，用于描述较暗区域，非最暗10%点的平均值|
-|`F_300_fraction`|该小时照度达到300 lux的空间采样比例|0–1；0.70表示70%的采样点达标|
-|`F_UDI_fraction`|该小时照度处于100–3000 lux的空间采样比例|0–1；0.60表示60%的采样点处于此范围，非全年达标时长比例|
-|`PV_AC_kWh`|该房间对应PVSD系统在该小时的交流侧发电量|kWh；0.05 kWh = 50 Wh，为一小时内的电能量|
+| `E_mean_lux` | Mean illuminance across the room grid | One lux is one lumen per square meter. |
+| `E_P10_lux` | 10th percentile of sensor illuminance | Roughly 10% of sensors are at or below this value. P10 is a percentile threshold in lux. |
+| `F_300_fraction` | Fraction of sensors reaching at least 300 lux | 0.70 means 70% of grid sensors meet the threshold. |
+| `F_UDI_fraction` | Fraction of sensors between 100 and 3,000 lux, inclusive | 0.60 means 60% of sensors fall within the useful range in that hour. |
+| `PV_AC_kWh` | AC energy generated by the room's PV shading system | 0.05 kWh equals 50 Wh generated during that hour. |
 
-采光比例沿用CSV的空间统计口径，不在本实验中重新计算传感器面积权重。模型预测的是模拟指标，尚无实测建筑数据验证。预测四种角度的性能后，可以另按采光或发电目标选择角度；本页评价数值预测误差，不评价角度推荐成功率。
+The daylight fractions describe spatial coverage at a given hour. We use the grid statistics in the source file without reweighting sensor areas. All comparisons use simulated outcomes. Field measurements are unavailable.
 
-## 模型方法与配置
+## Experiment history
 
-模型采用表格数据监督回归。主要算法包括HistGB（直方图梯度提升树）、Random Forest（随机森林）、XGBoost，以及样条＋Ridge。样条先把连续输入展开为非线性基函数，再用带L2正则化的线性回归拟合。
+A version identifies an experiment round. A method code identifies one configuration within that round. For example, v8 T1 uses three different estimator families across its five outputs. The plus sign in `v8+` through `v11+` marks the later comparison that filled missing outputs. The [historical table](results/history_mae.csv) preserves the scope of each original study.
 
-**五项输出分别拟合、分别选参，也可以采用不同算法。** 图表使用“版本＋方案”编号，例如v8 T1、v11 CB；每个编号对应的特征、算法和目标处理见下方对照表。版本表示实验轮次，方案表示这一轮的具体配置。同一套实验配置的五列结果可来自不同回归模型。同为HistGB的F300、FUDI和PV也分别训练，各自有独立的参数与预测函数。
-
-部分输出还包含多个组件：v8相对P10先分别预测平均照度和比例，再计算 `预测P10 = 预测比例 × (配套预测平均照度 + 1 lux)`；推断时不使用真实平均照度。v11的CA、CB则将两个分支恢复到原单位后等权平均。样条＋Ridge可共用矩阵计算，但各输出的系数和损失独立。
-
-各版本是针对不同问题的实验，不是每次都替换前一版全部模型：
-
-|版本|基础模型|主要变化|
+| Round | Model families | Main question or change |
 |---|---|---|
-|v1|Ridge、HistGB|比较8项BIM／时间／角度输入与加入天气后的13项输入，建立基线|
-|v2|HistGB|平均照度采用log1p变换；比较P10直接预测、log1p和相对P10处理|
-|v3|HistGB、Random Forest、XGBoost|增加算法对照，采用按房间分组的嵌套调参，并评价角度选择|
-|v4|HistGB参考、XGBoost|围绕角度选择比较绝对PV和相对参考角度的PV增量预测，选择切换门槛；未更新全部五项输出|
-|v5|Random Forest、XGBoost|增加窗地比、窗户数量和平均窗面积等特征；比较相对P10与asinh直接P10|
-|v6|Random Forest|复用v5预测，在内层验证中选择相对P10与直接P10的融合权重|
-|v7|HistGB、Random Forest、XGBoost|分别优化各输出的损失函数和模型配置，比较平均误差优先与最差房间优先的选择规则|
-|v8|树模型、样条＋Ridge|增加太阳方向与房间朝向交互；比较树模型与样条模型，引入跨朝向验证和P10直接预测对照|
-|v9|XGBoost，L1损失|增加q相关特征，比较原单位回归与q归一化、样本加权|
-|v10|XGBoost，平方误差；样条＋Ridge|在相同F2特征下，比较log1p(y)和log1p(y/q)，分析两个模型家族的泛化差异|
-|v11|样条＋Ridge|增加百叶角度交互；调参同时考虑跨房间与跨朝向的平均、最差误差；加入0/q分支等权融合|
+| v1 | Ridge, HistGB | Compared eight room, time and angle inputs with 13 inputs including weather. |
+| v2 | HistGB | Applied log1p to mean illuminance and compared direct, log-transformed and relative P10. |
+| v3 | HistGB, random forest, XGBoost | Added nested tuning by room and evaluated angle selection. |
+| v4 | HistGB baseline, XGBoost | Compared absolute PV with PV gains relative to a reference angle and selected a switching threshold. |
+| v5 | Random forest, XGBoost | Added window-to-floor ratio, window count and mean window area. Compared relative P10 with direct asinh regression. |
+| v6 | Random forest | Reused v5 predictions and selected a blend of relative and direct P10 in inner validation. |
+| v7 | HistGB, random forest, XGBoost | Varied loss and model settings by output. Compared selection by mean and worst-room error. |
+| v8 | Trees, spline Ridge | Added direction interactions, validation by orientation and a direct P10 comparison. |
+| v9 | XGBoost with absolute error loss | Added q features and tested target normalization and sample weights. |
+| v10 | XGBoost with squared error loss, spline Ridge | Compared `log1p(y)` and `log1p(y/q)` on the same F2 features. |
+| v11 | Spline Ridge | Added angle interactions, selection using both validation protocols, and equal-weight blends. |
 
-`log1p(y)`表示ln(1+y)，训练后逆变换到原单位评分。`q = (玻璃面积 / 房间面积) × (年度受遮挡入射辐射 / 100)`，是现有数据构造的经验尺度。v9–v11的P10补测采用直接回归。地理北旋转、天气来源、小时对齐及百叶角度定义仍未完整核实，方向交互暂按数据特征解释。
+The original v8 work focused on mean illuminance, P10 and FUDI. The original v9–v11 studies focused mainly on mean illuminance. The extended comparison covers 17 full configurations and one P10-only variant.
 
-### 各版本、各方案的五项输出分别使用什么模型
+## Models by output
 
-下表覆盖当前结果表中的全部18个方案。图中展示其中六个：v8 T0、v8 T1、v9 B、v10 X0、v11 Aq、v11 CB。即使五列写着相同算法，每个输出仍分别拟合和选参；“—”表示该方案不预测这一输出。
+Each cell names the estimator and target treatment. RF means random forest. Spline Ridge fits an L2-regularized linear regression on a spline basis. “Raw” means fitting in the original units. A dash marks an output outside that configuration's scope.
 
-|版本／方案|特征组|平均照度 E_mean|P10|F300|FUDI|PV|
+| Method | Features | Mean illuminance | P10 | F300 | FUDI | PV |
 |---|---|---|---|---|---|---|
-|v8 T0|F0|XGBoost · log1p|RF · 相对P10|HistGB · 直接|HistGB · 直接|HistGB · 直接|
-|v8 T1|F1|XGBoost · log1p|RF · 相对P10|HistGB · 直接|HistGB · 直接|HistGB · 直接|
-|v8 S0|F0|样条Ridge · log1p|样条Ridge · 相对P10|样条Ridge · 直接|样条Ridge · 直接|样条Ridge · 直接|
-|v8 S1|F1|样条Ridge · log1p|样条Ridge · 相对P10|样条Ridge · 直接|样条Ridge · 直接|样条Ridge · 直接|
-|v8 S1_direct|F1|—|样条Ridge · asinh|—|—|—|
-|v9 A|F1|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|
-|v9 B|F2|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|XGBoost-L1 · 原单位|
-|v9 C|F2|XGBoost-L1 · y/q＋加权|XGBoost-L1 · y/q＋加权|XGBoost-L1 · y/q＋加权|XGBoost-L1 · y/q＋加权|XGBoost-L1 · y/q＋加权|
+|v8 T0|F0|XGBoost · log1p|RF · relative P10|HistGB · raw|HistGB · raw|HistGB · raw|
+|v8 T1|F1|XGBoost · log1p|RF · relative P10|HistGB · raw|HistGB · raw|HistGB · raw|
+|v8 S0|F0|Spline Ridge · log1p|Spline Ridge · relative P10|Spline Ridge · raw|Spline Ridge · raw|Spline Ridge · raw|
+|v8 S1|F1|Spline Ridge · log1p|Spline Ridge · relative P10|Spline Ridge · raw|Spline Ridge · raw|Spline Ridge · raw|
+|v8 S1_direct|F1|—|Spline Ridge · asinh|—|—|—|
+|v9 A|F1|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|
+|v9 B|F2|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|XGBoost-L1 · raw|
+|v9 C|F2|XGBoost-L1 · weighted y/q|XGBoost-L1 · weighted y/q|XGBoost-L1 · weighted y/q|XGBoost-L1 · weighted y/q|XGBoost-L1 · weighted y/q|
 |v10 X0|F2|XGBoost · log1p|XGBoost · log1p|XGBoost · log1p|XGBoost · log1p|XGBoost · log1p|
 |v10 Xq|F2|XGBoost · log1p(y/q)|XGBoost · log1p(y/q)|XGBoost · log1p(y/q)|XGBoost · log1p(y/q)|XGBoost · log1p(y/q)|
-|v10 S0|F2|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|
-|v10 Sq|F2|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|
-|v11 A0|F2|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|
-|v11 Aq|F2|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|
-|v11 B0|B|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|样条Ridge · log1p|
-|v11 Bq|B|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|样条Ridge · log1p(y/q)|
-|v11 CA|F2|样条Ridge · A0/Aq等权融合|样条Ridge · A0/Aq等权融合|样条Ridge · A0/Aq等权融合|样条Ridge · A0/Aq等权融合|样条Ridge · A0/Aq等权融合|
-|v11 CB|B|样条Ridge · B0/Bq等权融合|样条Ridge · B0/Bq等权融合|样条Ridge · B0/Bq等权融合|样条Ridge · B0/Bq等权融合|样条Ridge · B0/Bq等权融合|
+|v10 S0|F2|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|
+|v10 Sq|F2|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|
+|v11 A0|F2|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|
+|v11 Aq|F2|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|
+|v11 B0|B|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|Spline Ridge · log1p|
+|v11 Bq|B|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|Spline Ridge · log1p(y/q)|
+|v11 CA|F2|Spline Ridge · mean of A0 and Aq|Spline Ridge · mean of A0 and Aq|Spline Ridge · mean of A0 and Aq|Spline Ridge · mean of A0 and Aq|Spline Ridge · mean of A0 and Aq|
+|v11 CB|B|Spline Ridge · mean of B0 and Bq|Spline Ridge · mean of B0 and Bq|Spline Ridge · mean of B0 and Bq|Spline Ridge · mean of B0 and Bq|Spline Ridge · mean of B0 and Bq|
 
-RF为Random Forest，HistGB为直方图梯度提升树。“直接”表示按原单位回归；log1p表示拟合ln(1+y)，asinh表示反双曲正弦变换，预测后均还原为原单位。相对P10由两个配套模型组成：一个预测平均照度，另一个预测P10与平均照度加1 lux之比，推断时用两者重建P10。v8 T0/T1的两个组件均为RF，v8 S0/S1的两个组件均为样条Ridge，不使用其他方案的平均照度模型替换。
+**Features.** F0 contains 15 columns after encoding day of year and solar azimuth. F1 adds six direction terms. F2 adds q, q × DHI and q × DNI × cos(altitude). Set B adds six angle interactions, bringing the total to 30. The scale `q = (glass area / floor area) × (annual shaded irradiation / 100)` uses a reference of 100 kWh/m². Only configurations marked with `y/q` or blends containing that branch normalize the target by q.
 
-特征组F0为基础特征（15列），F1增加太阳方向与房间朝向交互（21列），F2增加q及其辐射交互（24列），B组再增加百叶角度交互（30列）。将q作为输入与将目标除以q是两种不同处理；表中明确标注y/q的方案才使用目标归一化。
+**P10.** For v8 relative P10, one component estimates mean illuminance and another estimates the ratio of P10 to mean illuminance plus 1 lux. At inference, `P10 = predicted ratio × (companion mean prediction + 1 lux)`. Both components use RF for T0/T1 and spline Ridge for S0/S1. This calculation requires only predictions. All additional P10 fits in v9–v11 use direct regression.
 
-v9采用XGBoost L1损失，其中C对y/q回归，并按q/训练集均值(q)加权。v10的XGBoost采用平方误差损失。v8树模型沿用固定参数；v8样条、v9和v10在内层按房间分组，以平均MAE选参。v11样条同时考虑内层跨房间、跨朝向的平均与最差MAE；CA/CB将两个分支恢复原单位并约束范围后等权平均。
+**Training and recovery.** The v8 trees have fixed settings. The v8 splines and v9–v10 methods use inner grouped validation to minimize mean room MAE. Method v9 C weights observations by `q / mean(q)` within the training fold. In v11, tuning uses mean and worst-room MAEs for room and orientation splits. CA and CB average their two branches after restoring units and clipping predictions to valid ranges. The [methods page](METHODS.md#validation-and-parameter-selection) gives the selection formula.
 
-这张表描述补测后的配置，并非每个原始版本当时都训练了五项输出。原始v8重点比较平均照度、P10和FUDI，原始v9–v11主要研究平均照度；其余输出随后补齐。v1–v7的实验范围见上方历史说明及[历史结果](results/history_mae.csv)，完整实现见[方法说明](METHODS.md)。
+## Error metrics
 
-## 评价指标
+We compare a prediction with the simulated value for the same room, hour and angle after restoring the original units. Let `e` be the prediction minus the simulation.
 
-性能指标是模型要预测的五项输出；MAE、RMSE、R²和Bias是衡量这些预测是否准确的评价指标。每项都与相同房间、小时和角度的模拟值比较，变换后的预测先还原到原单位。
-
-|评价指标|计算与含义|判断方式|
+| Metric | Calculation | Interpretation |
 |---|---|---|
-|MAE|绝对误差的平均值：mean(abs(预测值−模拟值))|越低越好，与输出同单位；为本页主要比较指标|
-|RMSE|误差平方均值的平方根|越低越好，对少数较大误差更敏感，与输出同单位|
-|R²|1−误差平方和／模拟值相对均值的平方和|越接近1越好；0相当于用该评分房间的模拟均值预测，负值表示更差；无量纲，标签恒定时不计算|
-|Bias|mean(预测值−模拟值)|正值表示整体高估，负值表示低估；正负误差会抵消，需结合MAE判断|
+| MAE | `mean(abs(e))` | Average error magnitude in the target's units. Lower is better. |
+| RMSE | `sqrt(mean(e²))` | Gives larger errors more weight. Lower is better. |
+| R² | `1 − sum(e²) / sum((y − mean(y))²)` | A score of 1 indicates a perfect fit. Zero matches the room-mean baseline and a negative score is worse. Blank for constant targets. |
+| Bias | `mean(e)` | Positive values indicate overprediction and negative values indicate underprediction. Opposite errors can cancel. |
 
-例如，平均照度MAE为80 lux，表示预测与模拟值的绝对差平均为80 lux，不代表80%的准确率，也不保证每条误差都小于80 lux。F300的MAE为0.05，即5个百分点：模拟达标比例70%、预测65%，该条记录的误差就是5个百分点。PV的MAE为0.00310 kWh，表示每条小时记录平均相差3.10 Wh；它不是全年累计发电量误差。
+An illuminance MAE of 80 lux means the absolute difference averages 80 lux. Individual errors may be larger. For F300, a prediction of 65% against a simulated 70% gives an error of five percentage points. A PV MAE of 0.00310 kWh is 3.10 Wh per hourly record. Annual energy error requires a separate calculation.
 
-下表每格为 **平均MAE / 最差房间MAE**：先在每个房间的全部17,520条记录上计算MAE，再取房间均值和最大值。主结果按3个测试房间等权汇总；附录按7个开发房间等权汇总。最差房间MAE不是最大的单条预测误差。照度单位为lux，F300／FUDI换算为百分点，PV为kWh／小时记录。
+### Reading the comparison tables
 
-粗体标出同一输出、同一评价方式下最低的平均MAE，以未四舍五入的数值比较。五个输出单位不同，不相加计算“总体准确率”。误差是否满足使用要求，还需结合目标阈值、实际数值范围和最差房间表现判断。
+Each cell gives **mean room MAE / worst-room MAE**. We first compute MAE over all 17,520 rows in each room. We then report the equally weighted mean and the largest of those room scores. The maximum refers to a room average. **Bold** marks the smallest unrounded mean for that output and protocol. The five outputs use different units, so we report them separately.
 
-## 主要结果：三个测试房间
+### All candidates on the three test rooms
 
-本表仅使用BM532、BM702和BMG26的52,560条记录。每个候选模型均在7个开发房间上拟合，固定后进行测试评分。跨房间和跨朝向开发成绩见附录，不混入本表。
+Method links open the corresponding implementation. The six methods in the chart are a subset of this table.
 
-![六种代表方法的测试集平均MAE与房间间标准差](results/figures/test_mean_mae_sd_bar.png)
-
-图中保留六种代表方法，按版本顺序排列。蓝色柱为该输出最终选用的方法，灰色柱为其他对照；选择按完整候选表的测试平均MAE确定，五项最优方法均包含在图中。各编号在不同输出上使用的模型见上方对照表。柱高为BM532、BM702、BMG26三个测试房间MAE的等权平均，误差棒为平均MAE ± 1个样本标准差（SD，n=3，分母为n−1）。标注第一行为平均MAE，第二行为±SD。柱子越低，平均误差越小；误差棒越短，三个房间的MAE越接近。
-
-SD根据三个房间各自的MAE计算，描述房间之间的差异，不是逐小时误差的标准差、置信区间或实际最小—最大范围。部分误差棒下端低于0，是因为SD大于均值，不表示实际MAE为负。只有三个测试房间，SD尚不足以证明模型在其他新房间上的稳定性。
-
-五个子图的纵轴单位和范围不同，应在同一输出内比较方法。F300、FUDI以百分点表示；图中PV换算为Wh，表格仍使用kWh（1 kWh = 1000 Wh）。完整方法的平均MAE与最差房间MAE保留在下表。
-
-|版本|方法|平均照度 lux|P10 lux|F300 百分点|FUDI 百分点|PV kWh/小时记录|
+| Round | Method | Mean illuminance (lux) | P10 (lux) | F300 (pp) | FUDI (pp) | PV (kWh per record) |
 |---|---|---:|---:|---:|---:|---:|
 |v8+|[T0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|111.07 / 236.97|18.68 / 43.25|6.53 / 15.43|12.03 / 27.04|0.00767 / 0.01434|
 |v8+|[T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|**59.53** / 97.39|19.72 / 46.47|**5.21** / 11.32|11.28 / 25.78|**0.00310** / 0.00422|
@@ -161,111 +178,94 @@ SD根据三个房间各自的MAE计算，描述房间之间的差异，不是逐
 |v11+|[CA](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|83.09 / 113.30|24.07 / 36.39|6.35 / 10.37|9.52 / 14.48|0.01530 / 0.02427|
 |v11+|[CB](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|77.89 / 111.33|24.56 / 37.16|6.28 / 10.31|8.78 / 13.75|0.01557 / 0.02401|
 
-## 最终方法选择：以测试平均MAE为准
+## December experiments
 
-每个输出分别从v8–v11补测的全部适用候选中，选择三个测试房间等权平均MAE最低的方法，使用未四舍五入的数值比较。SD、最差房间MAE和开发验证结果用于说明表现，不再作为本次选择的额外筛选条件。这一规则替代此前兼顾开发稳定性的推荐。
+The December analysis used the existing simulations and retained the five trial 0.2 models. It examined how errors vary with illuminance, how features and target transforms affect transfer to new rooms, and how predicted performance translates into angle choices.
 
-|输出|选定方法|模型与处理|测试平均MAE|测试最差房间MAE|
-|---|---|---|---:|---:|
-|平均照度（lux）|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|方向交互 · XGBoost-log1p|59.53|97.39|
-|P10（lux）|[v10 X0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L131-L131)|q特征 · XGBoost-log1p直接预测|11.38|22.76|
-|F300（百分点）|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|方向交互 · HistGB直接回归|5.21|11.32|
-|FUDI（百分点）|[v10 X0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L131-L131)|q特征 · XGBoost-log1p|6.81|12.63|
-|PV（kWh/小时记录）|[v8 T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|方向交互 · HistGB直接回归|0.00310|0.00422|
+LORO and LOO use predictions for the held-out development rooms from each validation fold. TEST uses the released 0.2 estimators on the three previously observed test rooms. Each room has equal weight within its protocol.
 
-### 选定方法的具体做法
+### Errors at high illuminance
 
-五个输出对应五个独立回归器。其中三个为XGBoost，两个为HistGB。同样的算法也分别拟合，不共享输出模型。当前选择中的P10为直接回归，不再依赖RF平均照度模型或其他输出的预测值。
+For each room, the high-illuminance group contains records at or above the 90th percentile of simulated mean illuminance. The last column gives the sum of absolute errors in that group divided by the sum across all records in the room.
 
-|输出|输入与特征|训练目标与算法|预测还原与范围约束|
-|---|---|---|---|
-|平均照度|F1：基础输入及太阳方向与房间朝向交互，共21列|XGBoost拟合log1p(E_mean)，平方误差损失；固定最大深度3|expm1还原为lux，负值截为0|
-|P10|F2：F1加q、q×DHI和q×DNI×cos(太阳高度角)，共24列|独立XGBoost拟合log1p(P10)，平方误差损失；开发集内层选定最大深度3|expm1还原为lux，负值截为0；不使用平均照度预测|
-|F300|F1，共21列|独立HistGB按原始fraction目标直接回归，平方误差损失|限制在[0,1]；展示MAE时乘100换算为百分点|
-|FUDI|F2，共24列|独立XGBoost拟合log1p(FUDI)，平方误差损失；开发集内层选定最大深度5|expm1还原为fraction，再限制在[0,1]|
-|PV|F1，共21列|独立HistGB按原始kWh目标直接回归，平方误差损失|负值截为0；绘图时将kWh误差乘1000换算为Wh|
-
-F2中的q是输入特征；本次选定的v10 X0不对目标除以q。三个XGBoost模型均使用150棵树、学习率0.07；P10和FUDI的深度在7个开发房间内部按房间分组验证，从3和5中选择。两个HistGB沿用固定配置：150轮提升、学习率0.07、每棵树最多15个叶节点。训练后的模型均使用全部7个开发房间拟合，三个测试房间未参与拟合或超参数搜索。完整树参数见[配置文件](configs/tree_parameters.json)，训练与还原逻辑见[方法代码](scripts/methods.py)。
-
-该组合已整合为试用版0.2，复用五个已有估计器，没有重新训练；统一接口默认使用0.2，0.1可显式回退。全部175,200条记录与来源模型、52,560条测试记录与已保存预测均完成一致性核对，五项最大绝对差均为0。仓库已包含[模型包](models/trial_v0_2)、[使用说明](docs/trial_v0_2_usage.md)和[一致性记录](results/trial_v0_2_verification.json)，可直接加载预测。
-
-表中数值来自已有候选模型的测试预测。由于最终方法是在查看测试结果后选出的，这些成绩属于用于选模的测试集表现，不能再作为该组合的独立泛化验证。开发验证结果保留在附录，用于呈现与测试排名不同的情况。
-
-## 12 月补充实验
-
-12 月的实验沿用 0.2 的五个模型，重点看三个问题。平均照度的误差集中在哪些时段？哪些输入有助于预测新房间？如果根据逐时预测调整百叶角度，能多发多少电，又会损失多少采光？
-
-下文用 LORO 表示留一房间验证，LOO 表示留一朝向验证，TEST 表示 3 个已观察测试房间的复评。前两项使用各自验证折的预测，TEST 使用 0.2 已发布的权重。每个房间等权。全部分析沿用原有模拟数据。
-
-### 高照度时的误差
-
-按房间分别计算模拟平均照度的第 90 百分位数，把达到或超过该值的记录归为高照度组。下表的误差占比是这组记录的绝对误差之和除以该房间全部记录的绝对误差之和。
-
-|房间|验证|整体 MAE（lux）|高照度组 MAE（lux）|其余记录 MAE（lux）|高照度组误差占比|
+| Room | Protocol | Overall MAE (lux) | High group MAE (lux) | Other records MAE (lux) | High group's error share |
 |---|---|---:|---:|---:|---:|
 |BM432|LORO|223.46|997.07|137.50|44.6%|
 |LM608|LORO|39.52|181.98|23.69|46.0%|
 |BM702|TEST|97.39|486.55|54.15|50.0%|
 
-BM702 照度最高的 10% 记录贡献了约一半误差，下午低估尤其明显，16 时平均低估 265.39 lux。BM432 在其余 90% 记录上的 MAE 仍有 137.50 lux，单独改善峰值预测也难以消除整间房的偏差。左图虚线表示预测值等于模拟值，右图曲线低于零表示该时刻平均低估，阴影为误差的第 10 至第 90 百分位区间。
+For BM702, the brightest 10% of records account for half the absolute error. Afternoon predictions tend to be low, with a mean underestimate of 265.39 lux at 16:00. For BM432, MAE remains 137.50 lux even after excluding the brightest 10%. Reducing errors at the brightest hours alone would leave a substantial problem in that room.
 
-![BM432、LM608 和 BM702 的模拟与预测照度，以及按小时统计的预测误差](results/december/residuals.png)
+The dashed line in the left panels indicates perfect agreement. In the right panels, values below zero indicate underprediction. Shading spans the 10th to 90th percentiles of signed error at each hour.
 
-[房间特征范围](results/december/coverage_by_room.csv)按每轮实际训练房间计算。留出 BM432 时，它的遮挡比例和全年受遮挡入射辐射都超出训练范围。LM608 的房间面积超出范围。BM702 的朝向在 7 个开发房间中没有出现。这些差异提示了外推风险，现有样本还无法分离各自的影响。
+![Simulated and predicted mean illuminance and hourly signed errors for BM432, LM608 and BM702](results/december/residuals.png)
 
-[五项输出误差表](results/december/tail_errors.csv)还提供容差内比例。平均照度、P10、F300、FUDI 和逐时 PV 的容差依次为 50 lux、10 lux、5 个百分点、5 个百分点和 5 Wh，用于本次误差分析。比例和发电量在 CSV 中分别使用 0–1 和 kWh。若模拟值大量并列，高值组可能超过 10%。
+The [room coverage table](results/december/coverage_by_room.csv) compares each room with its training fold. For BM432, both the obstruction ratio and annual shaded irradiation fell outside the training ranges. LM608 had a floor area outside the training range. No development room shared BM702's orientation. These differences identify where the models extrapolate. Ten simulated rooms offer limited evidence for separating the effects of individual features.
 
-### 特征和目标变换的影响
+The [error table for all five outputs](results/december/tail_errors.csv) also lists the share of records within the study tolerances. The thresholds were 50 lux for mean illuminance, 10 lux for P10, five percentage points each for F300 and FUDI, and 5 Wh for PV. The CSV stores fractions on a 0–1 scale and energy in kWh. Ties at the percentile threshold can place more than 10% of records in the high group.
 
-在 7 个开发房间上，对平均照度、P10 和 FUDI 三个 XGBoost 模型分别比较四种设置。F0 是周期编码后的 15 列基础特征，F1 增加直射辐射方向分量和朝向交互，F2 再加入 q 及其辐射交互。前三组都使用 `log1p`，第四组沿用 0.2 的特征，直接拟合原值。平均照度用 F1，P10 和 FUDI 用 F2。
+### Feature and target ablations
 
-|目标|验证|F0 + log1p|F1 + log1p|F2 + log1p|选定特征 + 原值|
+We tested four settings for each of the three XGBoost outputs on the seven development rooms. The first three used `log1p` with F0, F1 or F2. The fourth used the original target scale with the selected feature set, F1 for mean illuminance and F2 for P10 and FUDI. Each cell is the mean room MAE.
+
+| Target | Protocol | F0 + log1p | F1 + log1p | F2 + log1p | Selected features + raw target |
 |---|---|---:|---:|---:|---:|
-|平均照度（lux）|LORO|82.43|**70.27**|70.46|75.74|
-|平均照度（lux）|LOO|110.61|84.03|**75.07**|93.77|
-|P10（lux）|LORO|14.91|14.56|**13.99**|16.45|
-|P10（lux）|LOO|15.02|14.85|**14.74**|18.04|
-|FUDI（百分点）|LORO|10.15|9.19|**7.91**|7.95|
-|FUDI（百分点）|LOO|10.12|9.42|8.85|**8.80**|
+|Mean illuminance (lux)|LORO|82.43|**70.27**|70.46|75.74|
+|Mean illuminance (lux)|LOO|110.61|84.03|**75.07**|93.77|
+|P10 (lux)|LORO|14.91|14.56|**13.99**|16.45|
+|P10 (lux)|LOO|15.02|14.85|**14.74**|18.04|
+|FUDI (pp)|LORO|10.15|9.19|**7.91**|7.95|
+|FUDI (pp)|LOO|10.12|9.42|8.85|**8.80**|
 
-**增加特征对不同房间的影响方向可能相反。** 平均照度从 F1 换到 F2 后，留一朝向 MAE 降低 8.97 lux，但留一房间 MAE 略升。单看留一房间，BM432 从 223.46 降至 219.99 lux，LM608 却从 39.52 升至 88.87 lux。
+Adding the q features to F1 reduced mean illuminance MAE by 8.97 lux under orientation validation, but slightly increased the mean under room validation. The room-level changes went in opposite directions. BM432 improved from 223.46 to 219.99 lux, while LM608 went from 39.52 to 88.87 lux.
 
-![三个目标在四种特征和目标变换设置下的房间平均 MAE](results/december/ablation.png)
+![Mean room MAE for three XGBoost outputs under four feature and target settings](results/december/ablation.png)
 
-[消融汇总表](results/december/ablation_summary.csv)同时列出最差房间 MAE 和各房间 RMSE 的均值。这里固定 150 棵树，三个目标的最大深度依次为 3、3、5。BM223 是唯一的正 X 朝向房间，两种验证共享这一折，因此共 9 个不同划分、108 次拟合。原 v10 比较会在每个外层划分内重新选深度，数值可能和这里的固定深度结果不同。
+The [ablation summary](results/december/ablation_summary.csv) includes worst-room MAE and the mean of the room RMSEs. We fixed the number of trees at 150 and the maximum depths at 3, 3 and 5 for mean illuminance, P10 and FUDI, respectively. BM223 is the sole positive-X room, so its two protocols share a fit. Nine distinct splits × three targets × four settings gave **108 fits**. The original v10 procedure reselected depth inside each outer split, which can produce different results.
 
-### 用四个候选角度逐小时决策
+### Hourly angle selection
 
-每个小时先从 0°、30°、60°、90° 中选一个角度，再用该房间、该小时、该角度的模拟记录计分。采光达标指至少一半传感器位置达到 300 lux，即 F300 ≥ 0.5。表中达标率为全年 4,380 个日间小时中达标的小时占比，发电量为这些日间小时的累计值，最后对 3 个测试房间取平均。
+For each room and hour, a policy selects one of 0°, 30°, 60° and 90°. We score that choice using the simulation for the same room, hour and angle. An hour passes the daylight constraint when at least half the sensors reach 300 lux (`F300 ≥ 0.5`).
 
-|策略|每间发电量（kWh）|相比固定 0°（kWh）|达标小时占比|平均 FUDI|
+The table reports the mean of three test-room results. Energy is the sum over 4,380 daytime hours per room. The pass rate is the percentage of those hours that meet the daylight constraint. Mean FUDI averages the spatial coverage of useful daylight over the same hours.
+
+| Policy | Energy per room (kWh) | Change from fixed 0° (kWh) | Daylight pass rate | Mean FUDI |
 |---|---:|---:|---:|---:|
-|固定 0°|192.57|0.00|19.19%|49.33%|
-|模型 · 发电优先|203.67|+11.09|8.93%|45.39%|
-|模型 · 采光优先|192.49|−0.08|19.14%|49.18%|
-|模型 · 采光约束下发电优先|192.61|+0.03|19.16%|48.98%|
-|已知模拟值 · 发电优先|205.56|+12.98|7.45%|45.98%|
-|已知模拟值 · 采光约束下发电优先|198.56|+5.98|19.19%|49.06%|
+|Fixed 0°|192.57|0.00|19.19%|49.33%|
+|Model, PV priority|203.67|+11.09|8.93%|45.39%|
+|Model, daylight priority|192.49|−0.08|19.14%|49.18%|
+|Model, constrained PV|192.61|+0.03|19.16%|48.98%|
+|Oracle, PV priority|205.56|+12.98|7.45%|45.98%|
+|Oracle, constrained PV|198.56|+5.98|19.19%|49.06%|
 
-发电优先每间多发 **11.09 kWh**，达标小时占比从 **19.19% 降到 8.93%**。加入采光约束后，达标率接近固定 0°，发电增益仅 0.03 kWh。若事先知道四个角度的模拟值，同一约束规则可多发 5.98 kWh。这个差距说明，现有模型还难以稳定识别兼顾采光和发电的小时。回测没有扣除百叶动作能耗或磨损成本。
+Prioritizing PV gained **11.09 kWh per room** and reduced the daylight pass rate from **19.19% to 8.93%**. The constrained policy kept the pass rate near the fixed 0° baseline but gained just 0.03 kWh. With access to the actual simulation values for all four angles, the same rule gained 5.98 kWh. This gap suggests that the model misses opportunities to increase generation while maintaining daylight. These figures omit actuation energy and wear.
 
-![不同房间和验证方式下，三种模型策略相比固定 0 度的累计发电量变化](results/december/decisions.png)
+![Energy change relative to fixed zero degrees for three model policies by room and evaluation protocol](results/december/decisions.png)
 
-[11 种策略的完整结果](results/december/decision_summary.csv)包括四个固定角度、一个辐射规则和三种目标各自的模型决策与模拟值对照。辐射规则在逐时 GHI ≥ 200 Wh/m² 时选 60°，其余时刻选 0°。发电优先取 PV 最大值，采光优先取 FUDI 最大值。约束策略在达标角度中选发电量最高的，全部不达标时先取 F300 最高的角度。采光指标并列时优先发电量，仍并列时选较小角度。模拟值对照仅用于回测。
+The [full comparison of 11 policies](results/december/decision_summary.csv) includes four fixed angles, a radiation rule, three model policies and their three oracle counterparts. The oracle uses simulated outcomes to make the choice and serves as a retrospective reference.
 
-### 复现与推理耗时
+- **Radiation rule.** Choose 60° when hourly GHI reaches 200 Wh/m² and 0° otherwise.
+- **PV priority.** Choose the angle with the highest PV energy.
+- **Daylight priority.** Choose the angle with the highest FUDI. Break ties using PV energy.
+- **Constrained PV.** Choose the highest PV energy among angles meeting the daylight constraint. If none qualify, maximize F300 and use PV energy to break ties.
 
-[实验入口](scripts/december_study.py)重建开发验证预测，调用已发布模型完成测试复评，并核对原始成绩。[评分代码](scripts/december_metrics.py)计算误差和角度策略收益。[绘图代码](scripts/december_figures.py)使用同一次运行产生的数据。运行命令见 [README](README.md#复现-12-月补充实验)。
+When all relevant values tie, choose the smaller angle.
 
-12 月原实验在 CPU 上使用 4 个线程。加载模型后，处理 1、100 和 4,380 个房间小时的中位耗时分别为 19.9、25.2 和 429.0 ms，每个小时返回 4 个角度、每个角度 5 项预测。计时包含输入校验和特征范围检查，首次构造预测器的约 1.32 秒另计。本机耗时可用 `--benchmark` 复测。
+### Reproduction and inference time
 
-## 附录：开发阶段的交叉验证
+The [study script](scripts/december_study.py) rebuilds development predictions and checks the released models against the original test results. The [scoring code](scripts/december_metrics.py) evaluates residuals and angle choices, and the [plotting code](scripts/december_figures.py) draws the figures from the same run. See the [reproduction commands](README.md#december-experiments).
 
-以下为7个开发房间上的交叉验证成绩，用于比较方法和诊断跨房间、跨朝向的稳定性。每次验证房间均不参与该轮训练或调参，但开发集已用于多轮方案改进。
+The original December benchmark used four CPU threads. After model loading, median inference times were 19.9 ms for one room-hour, 25.2 ms for 100 and 429.0 ms for 4,380. Each room-hour returns five outputs at each of four angles. Timing includes input validation and coverage checks. Initial predictor construction took about 1.32 seconds separately. Use `--benchmark` to measure the timing on your machine.
 
-### 跨房间验证：每轮6间训练、1间验证，共7轮
+## Development validation
 
-|版本|方法|平均照度 lux|P10 lux|F300 百分点|FUDI 百分点|PV kWh/小时记录|
+These tables use only the seven development rooms. Each outer validation room was excluded from that fold's training and tuning. We used the development results repeatedly when refining the methods. Each cell shows **mean room MAE / worst-room MAE**.
+
+### Leave one room out
+
+Each of seven folds trains on six rooms and scores the remaining room.
+
+| Round | Method | Mean illuminance (lux) | P10 (lux) | F300 (pp) | FUDI (pp) | PV (kWh per record) |
 |---|---|---:|---:|---:|---:|---:|
 |v8+|[T0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|82.43 / 231.64|**9.40** / 29.28|7.12 / 15.69|11.04 / 25.47|0.01261 / 0.02381|
 |v8+|[T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|70.27 / 223.46|9.61 / 33.92|6.21 / 13.26|11.35 / 29.03|**0.00896** / 0.01839|
@@ -286,11 +286,11 @@ BM702 照度最高的 10% 记录贡献了约一半误差，下午低估尤其明
 |v11+|[CA](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|61.49 / 184.57|12.05 / 54.75|5.53 / 10.97|9.50 / 25.15|0.01880 / 0.02882|
 |v11+|[CB](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|53.28 / 147.74|13.50 / 54.33|5.50 / 9.56|8.84 / 22.12|0.01866 / 0.03152|
 
-### 跨朝向验证：每轮留出一个朝向组，共3轮
+### Leave one orientation out
 
-同一朝向组的全部房间一起留出。以下汇总仍按7个房间等权计算，并非三个朝向组等权。
+Each of three folds holds out every room in one orientation group. The summary weights each of the seven rooms equally. A group with three rooms therefore contributes three room scores.
 
-|版本|方法|平均照度 lux|P10 lux|F300 百分点|FUDI 百分点|PV kWh/小时记录|
+| Round | Method | Mean illuminance (lux) | P10 (lux) | F300 (pp) | FUDI (pp) | PV (kWh per record) |
 |---|---|---:|---:|---:|---:|---:|
 |v8+|[T0](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|110.61 / 252.25|9.45 / 29.31|7.37 / 15.72|11.23 / 24.95|0.01542 / 0.02498|
 |v8+|[T1](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L128-L129)|84.03 / 224.67|**9.08** / 30.22|7.12 / 17.73|11.49 / 28.71|**0.01099** / 0.02277|
@@ -311,20 +311,22 @@ BM702 照度最高的 10% 记录贡献了约一半误差，下午低估尤其明
 |v11+|[CA](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|**66.59** / 193.83|16.99 / 64.94|5.45 / 8.18|12.56 / 23.35|0.01767 / 0.03892|
 |v11+|[CB](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L257-L259)|66.87 / 194.43|19.78 / 69.62|**5.45** / 7.97|11.60 / 25.10|0.01753 / 0.04139|
 
-## 数据文件与代码
+## Data and code
 
-|文件|范围|单位|
+| File | Contents | Units |
 |---|---|---|
-|[summary_metrics.csv](results/summary_metrics.csv)|258项版本/方法/目标/验证汇总，含最差房间|MAE为原始单位；比例为fraction|
-|[room_metrics.csv](results/room_metrics.csv)|1,462条逐房间误差，可重算汇总|同上|
-|[history_mae.csv](results/history_mae.csv)|v1–v11原版、试用版及补充实验历史总表|照度lux；F300/FUDI为百分点；PV为kWh|
+| [summary_metrics.csv](results/summary_metrics.csv) | 258 results by round, method, target and protocol, including worst-room errors | Original output units, including fractions on [0, 1] |
+| [room_metrics.csv](results/room_metrics.csv) | 1,462 room-level results used to verify the summaries | Same as above |
+| [history_mae.csv](results/history_mae.csv) | Original v1–v11 studies, historical trial results and the extended comparison | lux, percentage points and kWh |
 
-`archived_experiment_*`是沿用开发结果，`supplement_new_fit`是新增开发结果，`supplement_all7_frozen`是本次全7拟合后的测试结果。历史表的空白表示当时未测；S1_direct是P10专项，其他输出不适用。历史表中不同验证方式不可混作一次测试。
+The provenance field distinguishes archived development results (`archived_experiment_*`), added development fits (`supplement_new_fit`) and frozen candidates fitted on all seven rooms (`supplement_all7_frozen`). Blank historical cells indicate outputs that were outside the scope of an experiment. S1_direct applies only to P10. Compare results within the same evaluation protocol.
 
-方法名跳转到固定提交中的定义分支；CA/CB直接跳到融合函数。同版本方法通过公共函数和配置实现，因此部分链接会定位同一分支。进一步查看：[特征](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L73-L94) · [目标变换与还原](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L134-L164) · [内层划分](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L166-L174) · [选参与训练](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L192-L236) · [v8各输出树参数](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/configs/tree_parameters.json)。
+Method names in the comparison tables link to a fixed code revision. Methods that share a branch can point to the same lines. CA and CB link to the averaging function.
 
-## 结果核对与局限
+[Features](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L73-L94) · [Target transforms and recovery](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L134-L164) · [Inner splits](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L166-L174) · [Parameter selection and fitting](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/scripts/methods.py#L192-L236) · [v8 tree settings](https://github.com/DudyLee/project-2026/blob/d9760cf6b4e8e0fa689bdec6c53b6f6200365a34/configs/tree_parameters.json)
 
-原实验已核对模型与源文件哈希、参数选择、测试前的模型固定记录及保存模型的预测结果，并从新增预测重新计算了1,098条房间指标。v11 B0/CB的原平均照度结果在数值精度内复现。仓库中的检查程序用于核对汇总表和逐房间表。12 月的实验脚本可从合并数据重新生成所选方法的验证预测和测试结果。
+### Verification and limitations
 
-实验仅覆盖7个开发房间和3个测试房间，测试结果也已用于后续分析。这些成绩说明了模型在现有房间上的表现，对其他房间的适用性仍需进一步验证。
+The original study checked source and model hashes, parameter choices, the state of each model before test scoring and predictions from saved models. It recomputed 1,098 room-level results from added predictions and reproduced the original mean illuminance results for v11 B0 and CB within floating-point precision. The [table checks](scripts/check_results.py) verify aggregate and room-level results. The December script also reproduces predictions for the five selected methods.
+
+Only ten rooms have simulation outcomes. The development rooms guided repeated model changes, and the three test rooms informed method selection. Performance in other rooms, orientations and buildings remains unverified.

@@ -14,7 +14,9 @@ All source 40 cases had the identical time index; no missing or duplicated hours
 HOURLY COLUMN DEFINITIONS:
 Room_ID: Revit Room Number (text).
 PVSD_Angle_deg: fixed louver angle for entire year; one of 0/30/60/90.
-Sample_Role: TRAIN (7 rooms) or TEST (3 rooms). Never randomly split hours across rooms to claim external-room generalization.（3 TEST Rooms: BM532, BM702, BMG26. 7 TRAIN Rooms: BM223, BM432, BM441, BM522, BM608, LM608, LM703.）
+Sample_Role: TRAIN (7 rooms) or TEST (3 rooms). Keep all hours for each room together when evaluating performance on new rooms.
+TRAIN rooms: BM223, BM432, BM441, BM522, BM608, LM608, LM703.
+TEST rooms: BM532, BM702, BMG26.
 Month, Day, Hour, DOY_1based, HOY_0based: source hourly timestamp.
 Sensor_Count: sensors used in THAT room; varies across rooms, fixed across angles.
 E_mean_lux: arithmetic average lux across all room grid sensors at this hour.

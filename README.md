@@ -1,21 +1,14 @@
-# Tower A PVSD：机器学习方法与结果
+# Tower A PVSD | Daylight and photovoltaic energy prediction
 
-基于建筑年度逐时模拟数据，输入房间 BIM 特征、时间、天气和候选百叶角度，分别预测五项采光及发电指标。仓库提供方法代码、实验结果、0.2 预测接口及可回退的 0.1 模型包。复现实验使用 [数据集](<User Interface of LouverLens/dataset>) 中的已有数据。网页界面的启动步骤见 [LouverLens 界面说明](<User Interface of LouverLens/README.md>)。
+**[Final Project Submission](Group%2003%20Final%20Project%20Submission/)** · [Project report (PDF)](Group%2003%20Final%20Project%20Submission/Project%20Report.pdf) · [Presentation slides (PPTX)](Group%2003%20Final%20Project%20Submission/Presentation%20Slides.pptx) · [LouverLens demo (MP4)](Group%2003%20Final%20Project%20Submission/Demo%20Video%20of%20LouverLens.mp4)
 
-## 文档与结果
+For a given room and hour, the Tower A model predicts indoor daylight and photovoltaic (PV) energy at **0°, 30°, 60° and 90°**. Each angle produces five estimates. The default Python interface loads the five fitted regressors in trial 0.2. The [LouverLens workspace](User%20Interface%20of%20LouverLens/README.md) lets you compare the four angles and apply a preference rule.
 
-- [方法说明](METHODS.md)：输入输出、特征、模型和验证方式。
-- [性能对比](RESULTS.md)：三种验证的平均与最差房间MAE，以及各输出的模型建议。方法名链接至对应代码。
-- [12 月补充实验](RESULTS.md#12-月补充实验)涵盖高照度误差、特征与目标变换消融，以及 11 种百叶角度策略的逐时回测。
-- [历史MAE总表](results/history_mae.csv)：v1–v11原版及本次补充实验。
-- [v8–v11结果汇总](results/summary_metrics.csv)：258项指标，包括平均误差和最差房间误差。
-- [逐房间结果](results/room_metrics.csv)：1,462条房间级指标，用于核对汇总结果。
+[Prediction guide](docs/trial_v0_2_usage.md) · [Methods](METHODS.md) · [Results](RESULTS.md) · [December experiments](RESULTS.md#december-experiments)
 
-当前训练代码覆盖v8–v11的17个五输出方案及v8的P10专项对照；v1–v7保留历史结果追溯，不保留中途开发脚本。2026-11-09的补充实验记为`v8+`至`v11+`，不改写原版当时的实验范围。
+## Run a prediction
 
-## 使用已训练模型进行预测
-
-试用版0.2已整合五个独立模型：平均照度、F300和PV采用v8 T1，P10和FUDI采用v10 X0。接口复用已有权重，无需重新训练。仓库已包含运行所需的接口、模型权重和示例。首次使用，在已安装conda的终端运行：
+With Git and Conda installed, run the following commands from a terminal.
 
 ```bash
 git clone https://github.com/DudyLee/project-2026.git
@@ -25,60 +18,63 @@ conda activate ./.conda/envs/pvsd-ml-v1
 python -m pvsd_trial --input examples/trial_v0_2/input.csv --output outputs/trial_v0_2/my_predictions.csv
 ```
 
-`environment.yml`固定了接口校验的库版本，请勿自行升级这些依赖。已有本地完整项目可直接使用原环境。
+The example turns seven room-hour inputs into **28 rows**. Compare your file with the [expected output](examples/trial_v0_2/expected_output.csv). The package checks model hashes and library versions when it loads. Keep the versions pinned in [environment.yml](environment.yml) when reusing an existing environment.
 
-Windows下也可在项目根目录使用脚本，自动调用上述项目内conda环境：
-
-```powershell
-.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input.csv -OutputPath .\outputs\trial_v0_2\my_predictions.csv
-```
-
-每行输入代表一个房间的一个小时，接口自动计算0°、30°、60°、90°四个角度，返回四行结果。五个输出为 `E_mean_lux`、`E_P10_lux`（lux），`F_300_fraction`、`F_UDI_fraction`（0–1），以及 `PV_AC_kWh`（该小时的kWh电能）。当前接口返回性能，不自动推荐角度。
-
-使用自己的数据时，复制[输入模板](examples/trial_v0_2/input_template.csv)，填写6项房间特征、2项时间和5项天气／太阳位置字段。0.2新增必需字段 `Annual_Incident_Shaded_kWh_m2`；完整字段、单位和要求见[完整使用说明](docs/trial_v0_2_usage.md)。输入中不需要填写角度或真实性能值。
-
-通过 `Room_ID` 补齐六项房间特征时，可以使用仓库中的 BIM 表。时间和天气仍由输入文件提供。
+On Windows, the PowerShell wrapper uses the Conda environment under the project root. Choose a new output path each time or pass `-Overwrite` to replace an existing file.
 
 ```powershell
-.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input_lookup.csv -BimPath .\ui\dataset\SEND_BIM_476Rooms.csv -OutputPath .\outputs\trial_v0_2\my_lookup.csv
+.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input.csv -OutputPath .\outputs\trial_v0_2\windows_predictions.csv
 ```
 
-CSV和JSON均支持。输出文件已存在时换一个文件名，或加 `-Overwrite`。在已激活项目环境的Python中，可用 `from pvsd_trial import TrialPredictor`，随后调用 `TrialPredictor().predict(records)`，其中 `records` 为DataFrame或字典列表。
+### Use your own data
 
-回退到0.1使用原输入格式：
+Copy the [CSV template](examples/trial_v0_2/input_template.csv). Each row needs six room properties, two time fields and five weather or solar position fields. Trial 0.2 requires `Annual_Incident_Shaded_kWh_m2`. The interface generates the four angles internally. Supply only the input fields listed in the [prediction guide](docs/trial_v0_2_usage.md#input-fields).
+
+You can also supply `Room_ID` and look up the six room properties in the [BIM table](User%20Interface%20of%20LouverLens/dataset/SEND_BIM_476Rooms.csv). Include the time and weather fields in the request.
+
+```powershell
+.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input_lookup.csv -BimPath ".\User Interface of LouverLens\dataset\SEND_BIM_476Rooms.csv" -OutputPath .\outputs\trial_v0_2\my_lookup.csv
+```
+
+The command line accepts CSV or JSON. In Python, pass a DataFrame or a list of dictionaries. Load the model once and reuse it for later requests.
+
+```python
+import pandas as pd
+from pvsd_trial import TrialPredictor
+
+model = TrialPredictor()
+conditions = pd.read_csv("examples/trial_v0_2/input.csv")
+predictions = model.predict(conditions)
+print(predictions.head(4))
+```
+
+### Interpret the predictions
+
+| Output | Meaning for one room, hour and angle | Unit | Selected method |
+|---|---|---|---|
+| `E_mean_lux` | Mean illuminance across the sensor grid | lux | v8 T1 |
+| `E_P10_lux` | 10th percentile of grid illuminance | lux | v10 X0 |
+| `F_300_fraction` | Share of sensors reaching 300 lux | 0–1 | v8 T1 |
+| `F_UDI_fraction` | Share of sensors between 100 and 3,000 lux, inclusive | 0–1 | v10 X0 |
+| `PV_AC_kWh` | AC energy generated during the hour | kWh | v8 T1 |
+
+Each output has its own regressor. The prediction API returns all four alternatives. Angle selection is a separate step in the [workspace](User%20Interface%20of%20LouverLens/README.md) and the [policy evaluation](RESULTS.md#hourly-angle-selection).
+
+The training data cover seven rooms. Scores from three additional simulated rooms informed the choice of methods for trial 0.2. Treat those scores as **observed test results**. The remaining 466 rooms in the BIM catalog have no room-specific simulation benchmark. See [results and limitations](RESULTS.md).
+
+### Run trial 0.1
+
+Use `TrialPredictor(version="0.1")` in Python or run the original example with the PowerShell wrapper.
 
 ```powershell
 .\scripts\predict_trial.ps1 -ModelVersion 0.1 -InputPath .\examples\trial_v0_1\input.csv -OutputPath .\outputs\trial_v0_1\my_rollback.csv
 ```
 
-Python可用 `TrialPredictor(version='0.1')`。0.1保留原来的12项非角度输入和测试房间ID限制，不支持0.2新增的年度辐射字段或BIM关联。
+Trial 0.1 retains the 12-field input schema and its restrictions on test room IDs. It rejects the annual irradiation field and BIM lookup. The [usage guide](docs/trial_v0_2_usage.md#run-trial-01) covers the differences.
 
-0.2整合后与原模型在全部175,200条记录上的预测一致，见[一致性记录](results/trial_v0_2_verification.json)。运行 `python -m unittest discover -s tests -p test_trial.py` 可检查发布包的示例预测、BIM关联及0.1回退。五个模型使用7个开发房间训练，但选取方案参考了已观察测试成绩；其效果与适用限制见[性能对比](RESULTS.md)。
+## Reproduce the results
 
-## 代码结构
-
-```text
-pvsd_trial.py                默认0.2的统一预测入口
-models/trial_v0_2/           五个已训练模型及校验信息
-models/trial_v0_1/           回退模型包
-examples/                   输入模板与示例预期结果
-docs/trial_v0_2_usage.md      输入、输出与调用说明
-configs/study.json           固定房间划分、样条设置、源数据指纹
-configs/tree_parameters.json 树模型固定参数
-scripts/methods.py           特征、目标变换、分组调参、训练及预测
-scripts/train.py             v8–v11 训练与评估
-scripts/december_study.py    12 月补充实验入口
-scripts/december_metrics.py  误差分析、特征覆盖与角度策略回测
-scripts/december_figures.py  根据复现实验结果绘图
-scripts/check_results.py     无需数据即可核对公开结果
-tests/test_methods.py        数值和数据划分检查
-```
-
-五个输出分别选参和拟合。Ridge计算中可共用矩阵分解，各输出的回归系数和损失仍独立。误差按各输出的单位分别报告。
-
-## 核对结果与复现实验
-
-环境与原实验一致：Python 3.11、scikit-learn 1.7.2、XGBoost 3.1.3。
+Run these commands from the repository root with the project environment active. The study used Python 3.11, scikit-learn 1.7.2 and XGBoost 3.1.3.
 
 ```bash
 conda activate ./.conda/envs/pvsd-ml-v1
@@ -86,39 +82,49 @@ python -m unittest discover -s tests
 python scripts/check_results.py
 ```
 
-### 复现 12 月补充实验
+The tests cover prediction examples, BIM lookup, the 0.1 fallback, room splits and policy scoring. The table check compares [258 summaries](results/summary_metrics.csv) with [1,462 room scores](results/room_metrics.csv) and checks units in the [historical MAE table](results/history_mae.csv). Trial 0.2 reproduced the source estimators on all 175,200 records. See the [verification record](results/trial_v0_2_verification.json).
 
-在项目根目录、已激活的项目环境中运行以下命令。脚本先核对合并 CSV 的 SHA-256，再用 7 个开发房间重建所选方法的两类交叉验证并完成 108 次消融拟合。3 个测试房间由已发布的 0.2 模型评分。整个过程不改写模型包。
+### December experiments
 
 ```bash
 python -m scripts.december_study
 ```
 
-脚本将 85 项逐房间 MAE 与原记录比对，并核对 [4 张汇总表](results/december)。逐房间消融、按时段等分组的误差和逐房间策略结果保存在 `runs/december/`。再次运行请用 `--output` 指定新目录。
+The script verifies the source CSV checksum, rebuilds both development validation protocols and runs 108 ablation fits on the seven development rooms. It scores the three test rooms with the released 0.2 models. It checks 85 room-level MAEs and [four published tables](results/december), then leaves the detailed results in `runs/december/`. The model packages stay unchanged. Use `--output` to choose a fresh directory for each run.
 
-如需同时生成 [结果页](RESULTS.md#12-月补充实验) 的三张图并测量本机推理时间，可使用以下命令。仅绘图需要 Matplotlib。
+To reproduce the [three figures](RESULTS.md#december-experiments) and time inference locally, use the optional plotting dependency and both flags.
 
 ```bash
 python -m pip install matplotlib==3.11.2
 python -m scripts.december_study --figures --benchmark --output runs/december_figures
 ```
 
-### 复现 v8–v11 训练
+### Train and evaluate v8–v11
 
-完整对比实验使用相同的合并表，字段见[方法说明](METHODS.md)。可先检查数据。
+The training code covers 17 five-output configurations and a P10-only comparison. The [historical table](results/history_mae.csv) also records v1–v7. Labels `v8+` through `v11+` identify the November 9, 2026 extension that filled gaps in the original experiments.
+
+Check the [combined dataset](User%20Interface%20of%20LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv) before training.
 
 ```bash
 python scripts/train.py --source "User Interface of LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv" --preflight
 ```
 
-执行两类开发验证并拟合全7房间模型：
+Run both grouped validation protocols and fit the final candidates on all seven development rooms.
 
 ```bash
 python scripts/train.py --source "User Interface of LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv" --output runs/reproduction
 ```
 
-如需复评已观察的三个测试房间，加`--evaluate-test`。所有模型先固定，再统一预测测试输入，最后才读取测试标签评分。可以用`--versions 8 11`指定版本；新运行必须使用不存在的输出目录。
+Add `--versions 8 11` to run only v8 and v11. With `--evaluate-test`, the script freezes all candidates, predicts the three test rooms, then reads their labels for scoring. Use `--save-predictions` to retain hourly predictions locally. Each run requires a new output directory. Generated weights, predictions and logs stay under `runs/`.
 
-运行生成的权重、结果和必要冻结记录均留在`runs/`等本地目录。默认不输出逐小时预测；研究复核确有需要时可加`--save-predictions`。这些文件均不提交到仓库。
+## Repository guide
 
-代码已通过输入检查、数值与分组测试、结果表重算，并与存档模型核对了预测结果。公开CSV来自已完成的实验，完整资料保存在本地。重新运行时可能存在浮点舍入差异。
+| Path | Contents |
+|---|---|
+| [pvsd_trial.py](pvsd_trial.py) | Shared Python and command-line interface |
+| [models](models) and [examples](examples) | Versioned estimators, checksums, input templates and expected outputs |
+| [configs/study.json](configs/study.json) and [tree parameters](configs/tree_parameters.json) | Room splits, spline settings, source checksum and tree configurations |
+| [scripts/methods.py](scripts/methods.py) and [training script](scripts/train.py) | Feature engineering, target transforms, parameter selection and fitting |
+| [December study](scripts/december_study.py), [metrics](scripts/december_metrics.py) and [figures](scripts/december_figures.py) | Residual analysis, feature coverage, ablations and evaluation of 11 angle policies |
+| [Result checks](scripts/check_results.py) and [tests](tests) | Aggregate validation, numerical checks and interface tests |
+| [LouverLens](User%20Interface%20of%20LouverLens/README.md) | Interactive comparison, preference rules, export and [datasets](User%20Interface%20of%20LouverLens/dataset/) |
