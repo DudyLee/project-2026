@@ -1,11 +1,12 @@
 # Tower A PVSD：机器学习方法与结果
 
-基于建筑年度逐时模拟数据，输入房间BIM特征、时间、天气和候选百叶角度，分别预测五项采光及发电指标。本仓库提供方法代码、结果说明和试用版0.2预测接口，包含0.2及可回退的0.1模型包和小型使用示例；不包含完整原始数据、批量逐小时预测或开发日志。
+基于建筑年度逐时模拟数据，输入房间 BIM 特征、时间、天气和候选百叶角度，分别预测五项采光及发电指标。仓库提供方法代码、实验结果、0.2 预测接口及可回退的 0.1 模型包。复现实验使用 [ui/dataset](ui/dataset) 中的已有数据。
 
 ## 文档与结果
 
 - [方法说明](METHODS.md)：输入输出、特征、模型和验证方式。
 - [性能对比](RESULTS.md)：三种验证的平均与最差房间MAE，以及各输出的模型建议。方法名链接至对应代码。
+- [12 月补充实验](RESULTS.md#12-月补充实验)涵盖高照度误差、特征与目标变换消融，以及 11 种百叶角度策略的逐时回测。
 - [历史MAE总表](results/history_mae.csv)：v1–v11原版及本次补充实验。
 - [v8–v11结果汇总](results/summary_metrics.csv)：258项指标，包括平均误差和最差房间误差。
 - [逐房间结果](results/room_metrics.csv)：1,462条房间级指标，用于核对汇总结果。
@@ -36,10 +37,10 @@ Windows下也可在项目根目录使用脚本，自动调用上述项目内cond
 
 使用自己的数据时，复制[输入模板](examples/trial_v0_2/input_template.csv)，填写6项房间特征、2项时间和5项天气／太阳位置字段。0.2新增必需字段 `Annual_Incident_Shaded_kWh_m2`；完整字段、单位和要求见[完整使用说明](docs/trial_v0_2_usage.md)。输入中不需要填写角度或真实性能值。
 
-如果希望通过 `Room_ID` 自动补齐六项房间特征，可指定自行准备的BIM表（不包含在仓库中）；时间和天气仍由输入提供：
+通过 `Room_ID` 补齐六项房间特征时，可以使用仓库中的 BIM 表。时间和天气仍由输入文件提供。
 
 ```powershell
-.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input_lookup.csv -BimPath .\data\raw\SEND_BIM_476Rooms.csv -OutputPath .\outputs\trial_v0_2\my_lookup.csv
+.\scripts\predict_trial.ps1 -InputPath .\examples\trial_v0_2\input_lookup.csv -BimPath .\ui\dataset\SEND_BIM_476Rooms.csv -OutputPath .\outputs\trial_v0_2\my_lookup.csv
 ```
 
 CSV和JSON均支持。输出文件已存在时换一个文件名，或加 `-Overwrite`。在已激活项目环境的Python中，可用 `from pvsd_trial import TrialPredictor`，随后调用 `TrialPredictor().predict(records)`，其中 `records` 为DataFrame或字典列表。
@@ -65,7 +66,10 @@ docs/trial_v0_2_usage.md      输入、输出与调用说明
 configs/study.json           固定房间划分、样条设置、源数据指纹
 configs/tree_parameters.json 树模型固定参数
 scripts/methods.py           特征、目标变换、分组调参、训练及预测
-scripts/train.py             完整复现实验入口
+scripts/train.py             v8–v11 训练与评估
+scripts/december_study.py    12 月补充实验入口
+scripts/december_metrics.py  误差分析、特征覆盖与角度策略回测
+scripts/december_figures.py  根据复现实验结果绘图
 scripts/check_results.py     无需数据即可核对公开结果
 tests/test_methods.py        数值和数据划分检查
 ```
@@ -82,16 +86,35 @@ python -m unittest discover -s tests
 python scripts/check_results.py
 ```
 
-重跑训练需要自行取得原始合并数据`SEND_ML_BIM_EPW_07-18.csv`，格式见[方法说明](METHODS.md)。输入文件保留在本地，Git不会跟踪。先只检查数据：
+### 复现 12 月补充实验
+
+在项目根目录、已激活的项目环境中运行以下命令。脚本先核对合并 CSV 的 SHA-256，再用 7 个开发房间重建所选方法的两类交叉验证并完成 108 次消融拟合。3 个测试房间由已发布的 0.2 模型评分。整个过程不改写模型包。
 
 ```bash
-python scripts/train.py --source data/raw/SEND_ML_BIM_EPW_07-18.csv --preflight
+python -m scripts.december_study
+```
+
+脚本将 85 项逐房间 MAE 与原记录比对，并核对 [4 张汇总表](results/december)。逐房间消融、按时段等分组的误差和逐房间策略结果保存在 `runs/december/`。再次运行请用 `--output` 指定新目录。
+
+如需同时生成 [结果页](RESULTS.md#12-月补充实验) 的三张图并测量本机推理时间，可使用以下命令。仅绘图需要 Matplotlib。
+
+```bash
+python -m pip install matplotlib==3.11.2
+python -m scripts.december_study --figures --benchmark --output runs/december_figures
+```
+
+### 复现 v8–v11 训练
+
+完整对比实验使用相同的合并表，字段见[方法说明](METHODS.md)。可先检查数据。
+
+```bash
+python scripts/train.py --source ui/dataset/SEND_ML_BIM_EPW_07-18.csv --preflight
 ```
 
 执行两类开发验证并拟合全7房间模型：
 
 ```bash
-python scripts/train.py --source data/raw/SEND_ML_BIM_EPW_07-18.csv --output runs/reproduction
+python scripts/train.py --source ui/dataset/SEND_ML_BIM_EPW_07-18.csv --output runs/reproduction
 ```
 
 如需复评已观察的三个测试房间，加`--evaluate-test`。所有模型先固定，再统一预测测试输入，最后才读取测试标签评分。可以用`--versions 8 11`指定版本；新运行必须使用不存在的输出目录。

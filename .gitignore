@@ -67,6 +67,21 @@ __pycache__/
 !/results/trial_v0_2_verification.json
 !/tests/test_trial.py
 
+# December evaluation. Keep local outputs and hourly predictions in runs/.
+!/scripts/december_study.py
+!/scripts/december_metrics.py
+!/scripts/december_figures.py
+!/tests/test_december.py
+!/results/december/
+/results/december/*
+!/results/december/ablation_summary.csv
+!/results/december/coverage_by_room.csv
+!/results/december/decision_summary.csv
+!/results/december/tail_errors.csv
+!/results/december/ablation.png
+!/results/december/decisions.png
+!/results/december/residuals.png
+
 # Local prediction UI; its own ignore file excludes data and credentials.
 !/ui/
 
