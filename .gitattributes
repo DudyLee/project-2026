@@ -1,4 +1,4 @@
 * text=auto eol=lf
 # Model manifests verify exact file bytes, including metadata line endings.
-"prediction model - PVSD/models/trial_v0_1/*" -text whitespace=cr-at-eol
-"prediction model - PVSD/models/trial_v0_2/*" -text whitespace=cr-at-eol
+"Prediction model - PVSD/models/trial_v0_1/*" -text whitespace=cr-at-eol
+"Prediction model - PVSD/models/trial_v0_2/*" -text whitespace=cr-at-eol

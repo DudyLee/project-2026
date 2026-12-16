@@ -1,6 +1,6 @@
 """Replay the December study from the shared CSV and the released 0.2 package.
 
-Run python -m scripts.december_study from the prediction model - PVSD folder.
+Run python -m scripts.december_study from the Prediction model - PVSD folder.
 Only the seven development rooms participate in any fit.
 """
 

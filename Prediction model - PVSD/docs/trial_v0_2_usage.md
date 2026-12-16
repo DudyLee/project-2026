@@ -6,7 +6,7 @@ Trial 0.2 is the default. It loads five existing regressors trained on seven dev
 
 ## Set up the environment
 
-From the repository root, run `cd "prediction model - PVSD"` first. Use this model folder as the working directory for all examples. With Conda installed, run the following commands.
+From the repository root, run `cd "Prediction model - PVSD"` first. Use this model folder as the working directory for all examples. With Conda installed, run the following commands.
 
 ```bash
 conda env create --prefix ../.conda/envs/pvsd-ml-v1 -f environment.yml
