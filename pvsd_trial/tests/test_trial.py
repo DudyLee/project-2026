@@ -12,10 +12,9 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from xgboost import XGBRegressor
 
+from pvsd_trial import ROOM_FEATURES, TARGETS, TrialPredictor, read_conditions
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from pvsd_trial import TrialPredictor, TARGETS
-from pvsd_trial_v0_2 import ROOM_FEATURES, read_conditions
 
 
 class TrialTest(unittest.TestCase):
@@ -74,11 +73,11 @@ class TrialTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='.trial-test-', dir=ROOT) as temporary:
             output = Path(temporary) / 'predictions.csv'
             command = [sys.executable, '-m', 'pvsd_trial', '--input',
-                       'examples/trial_v0_2/input.csv', '--output', str(output)]
-            completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+                       'pvsd_trial/examples/trial_v0_2/input.csv', '--output', str(output)]
+            completed = subprocess.run(command, cwd=ROOT.parent, capture_output=True, text=True)
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assert_predictions(pd.read_csv(output), self.expected)
-            repeated = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+            repeated = subprocess.run(command, cwd=ROOT.parent, capture_output=True, text=True)
             self.assertEqual(repeated.returncode, 2)
             self.assertIn('Output exists', repeated.stderr)
 

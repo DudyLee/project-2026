@@ -1,6 +1,6 @@
 """Replay the December study from the shared CSV and the released 0.2 package.
 
-Run from the repository root with python -m scripts.december_study.
+Run from the repository root with python -m pvsd_trial.scripts.december_study.
 Only the seven development rooms participate in any fit.
 """
 
@@ -13,11 +13,11 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 from xgboost import XGBRegressor
 
-from pvsd_trial_v0_2 import INPUT_FEATURES, TrialPredictor
-from scripts import december_metrics as metrics
-from scripts import methods as M
+from ..trial_v0_2 import INPUT_FEATURES, TrialPredictor
+from . import december_metrics as metrics
+from . import methods as M
 
-SOURCE = M.ROOT / "User Interface of LouverLens" / "dataset" / "SEND_ML_BIM_EPW_07-18.csv"
+SOURCE = M.ROOT.parent / "User Interface of LouverLens" / "dataset" / "SEND_ML_BIM_EPW_07-18.csv"
 REFERENCE = M.ROOT / "results/december"
 DEV = M.STUDY["development_rooms"]
 TEST = M.STUDY["excluded_test_rooms"]
@@ -209,7 +209,7 @@ def main():
     if args.benchmark:
         benchmark(model, data, out)
     if args.figures:
-        from scripts.december_figures import render
+        from .december_figures import render
 
         render(data, out)
 

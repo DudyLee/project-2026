@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from scripts.methods import STUDY, TARGETS
+from .methods import STUDY, TARGETS
 
 TOLERANCE = dict(zip(TARGETS, [50, 10, 0.05, 0.05, 0.005]))
 STATIC = [

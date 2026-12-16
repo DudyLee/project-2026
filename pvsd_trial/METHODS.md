@@ -17,7 +17,7 @@ All hours and angles for a room stay together. The three test rooms were exclude
 
 ### Source fields
 
-The training script reads the [combined CSV](User%20Interface%20of%20LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv) locally and verifies its SHA-256 digest against [study.json](configs/study.json).
+The training script reads the [combined CSV](../User%20Interface%20of%20LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv) locally and verifies its SHA-256 digest against [study.json](configs/study.json).
 
 | Role | CSV fields |
 |---|---|

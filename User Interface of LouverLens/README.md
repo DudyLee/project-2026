@@ -20,7 +20,7 @@ If the temporary Python environment has been cleared or you are on another machi
 
 ### First-time setup
 
-You need the Python 3.11 model environment defined in [environment.yml](../environment.yml), Node.js 22.17 or later, and these two files inside the UI folder.
+You need the Python 3.11 model environment defined in [environment.yml](../pvsd_trial/environment.yml), Node.js 22.17 or later, and these two files inside the UI folder.
 
 - `dataset/SEND_BIM_476Rooms.csv`
 - `dataset/SEND_ML_BIM_EPW_07-18.csv`
@@ -28,7 +28,7 @@ You need the Python 3.11 model environment defined in [environment.yml](../envir
 Run the following from the repository root.
 
 ```bash
-conda env create --prefix ./.conda/envs/pvsd-ml-v1 -f environment.yml
+conda env create --prefix ./.conda/envs/pvsd-ml-v1 -f pvsd_trial/environment.yml
 conda activate ./.conda/envs/pvsd-ml-v1
 cd "User Interface of LouverLens"
 python -m pip install -r requirements.txt
@@ -203,7 +203,7 @@ Run `python -m server.catalog` from the UI folder to extract **4,380 hourly reco
 
 At startup, the backend indexes the hourly weather table and the BIM catalog in memory. The interface labels the weather source **Original simulation weather**. No actual weather year was recorded in the data handoff. The backend indexes simulation results from the combined source when first needed and matches reference values by room ID, day of year, hour, and angle. These values come from the building simulation. The prediction result still comes from the local model.
 
-All 476 room IDs in the BIM catalog passed input validation. The original simulation covers 10 rooms. Results for the other 466 rooms are labeled **Unsimulated room**, so they have no room-specific simulation benchmark. Seven rooms were used for model fitting, and three other simulated rooms contributed to model selection. Exports include coverage flags. See the [model usage guide](../docs/trial_v0_2_usage.md) and [methods](../METHODS.md).
+All 476 room IDs in the BIM catalog passed input validation. The original simulation covers 10 rooms. Results for the other 466 rooms are labeled **Unsimulated room**, so they have no room-specific simulation benchmark. Seven rooms were used for model fitting, and three other simulated rooms contributed to model selection. Exports include coverage flags. See the [model usage guide](../pvsd_trial/docs/trial_v0_2_usage.md) and [methods](../pvsd_trial/METHODS.md).
 
 To keep the data in a different local directory, run `python -m server.catalog <directory>` and point the backend’s `PVSD_DATASET` variable at the same directory.
 
