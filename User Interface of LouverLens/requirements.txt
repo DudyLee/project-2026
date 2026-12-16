@@ -1,4 +1,13 @@
-# Install inside the repository's pinned trial environment.
+# LouverLens API
 fastapi==0.165.0
 uvicorn==0.54.0
 pydantic-ai-slim[openrouter]==2.71.0
+
+# PVSD trial v0.2 inference. Keep these versions aligned with the model manifest.
+joblib==1.6.0
+numpy==2.4.6
+pandas==3.1.0
+scikit-learn==1.7.2
+scipy==1.17.1
+threadpoolctl==3.7.0
+xgboost==3.1.3

@@ -227,7 +227,7 @@ class WorkspaceTests(IsolatedAsyncioTestCase):
         self.assertEqual(await agents.localize("I will reply in French.", "fr"), "Je répondrai en français.")
 
     async def test_model_matches_checked_in_sample(self):
-        path = Path(__file__).resolve().parents[2] / "examples" / "trial_v0_2" / "expected_output.csv"
+        path = Path(__file__).resolve().parent / "fixtures" / "expected_trial_v0_2.csv"
         with path.open(encoding="utf-8-sig", newline="") as stream:
             expected = list(csv.DictReader(stream))
         async with app.router.lifespan_context(app):

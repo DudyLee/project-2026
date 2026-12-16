@@ -1,0 +1,2 @@
+# Preserve the bundled release bytes for the model checksum checks.
+server/models/trial_v0_2/* -text whitespace=cr-at-eol

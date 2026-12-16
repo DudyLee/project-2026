@@ -7,7 +7,6 @@ from functools import lru_cache
 import logging
 import os
 from pathlib import Path
-import sys
 from threading import Lock
 from zoneinfo import ZoneInfo
 
@@ -26,9 +25,6 @@ from .scoring import rank
 logger = logging.getLogger(__name__)
 PREDICTION_LOCK = Lock()
 WEATHER_SOURCE = "original_simulation_weather"
-PROJECT = UI_ROOT.parent
-if str(PROJECT) not in sys.path:
-    sys.path.insert(0, str(PROJECT))
 
 
 @asynccontextmanager
@@ -38,9 +34,9 @@ async def lifespan(application: FastAPI):
     application.state.agents = Agents()
     application.state.model = None
     try:
-        from pvsd_trial import TrialPredictor
+        from .pvsd_trial_v0_2 import TrialPredictor
 
-        application.state.model = TrialPredictor(version="0.2")
+        application.state.model = TrialPredictor()
     except (ImportError, OSError, RuntimeError, ValueError):
         logger.exception("Trial predictor could not load")
     prediction.cache_clear()
@@ -56,7 +52,7 @@ def health():
     model = app.state.model
     return {
         "prediction_ready": model is not None,
-        "model_version": model.version if model is not None else None,
+        "model_version": model.manifest["version"] if model is not None else None,
         "weather_source": WEATHER_SOURCE,
         "agents_available": app.state.agents.enabled,
         "weather_hours": len(app.state.catalog.weather),
