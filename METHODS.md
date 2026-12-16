@@ -1,68 +1,104 @@
-# 方法
+# Modeling methods
 
-## 研究任务与数据
+The Tower A models approximate annual building simulations. Given one room, one hour and a candidate photovoltaic shading device (PVSD) angle, they estimate four daylight metrics and the AC energy generated in that hour. The reference values come from simulation. We have no measured building data for validation.
 
-本研究使用监督回归模型预测建筑模拟中的采光与发电指标。10个代表性房间各模拟0°、30°、60°、90°，保留每天07:00–18:00，共175,200行；每房间17,520行。评价以模拟结果为参照，尚无实测数据验证。
+[Results](RESULTS.md) · [Prediction guide](docs/trial_v0_2_usage.md) · [Reproduction commands](README.md#reproduce-the-results)
 
-开发房间：BM223、BM432、BM441、BM522、BM608、LM608、LM703（122,640行）。测试房间：BM532、BM702、BMG26（52,560行）。测试房间不进入训练、预处理拟合或调参。
+## Data and room splits
 
-输入合并CSV应包含以下字段；文件指纹在`configs/study.json`中核对。代码不自动下载数据。
+Each of 10 representative rooms was simulated at 0°, 30°, 60° and 90°. We retained the 12 hourly records from 07:00 through 18:00 each day. This gives 4,380 hours per angle, 17,520 records per room and 175,200 records in total.
 
-|用途|字段|
+| Split | Room IDs | Records | Use |
+|---|---|---:|---|
+| Development | BM223, BM432, BM441, BM522, BM608, LM608, LM703 | 122,640 | Training, preprocessing, parameter selection and grouped validation |
+| Test | BM532, BM702, BMG26 | 52,560 | Scoring frozen candidates and selecting the method for each trial 0.2 output |
+
+All hours and angles for a room stay together. The three test rooms were excluded from fitting and hyperparameter tuning. Their scores informed the final method choices, so an independent evaluation of trial 0.2 would require new rooms.
+
+### Source fields
+
+The training script reads the [combined CSV](User%20Interface%20of%20LouverLens/dataset/SEND_ML_BIM_EPW_07-18.csv) locally and verifies its SHA-256 digest against [study.json](configs/study.json).
+
+| Role | CSV fields |
 |---|---|
-|房间特征|`Room_Area_m2`, `Glass_Area_m2`, `Orientation_X_model`, `Orientation_Y_model`, `Solar_Obstruction_Ratio`|
-|时间与角度|`DOY_1based`, `Hour`, `PVSD_Angle_deg`|
-|天气与太阳位置|`EPW_GHI_Wh_m2`, `EPW_DNI_Wh_m2`, `EPW_DHI_Wh_m2`, `Solar_Altitude_mid_deg`, `Solar_Azimuth_mid_deg`|
-|v9起使用的额外特征|`Annual_Incident_Shaded_kWh_m2`|
-|标签|`E_mean_lux`, `E_P10_lux`, `F_300_fraction`, `F_UDI_fraction`, `PV_AC_kWh`|
-|划分/索引元数据|`Room_ID`, `Sample_Role`（TRAIN/TEST）, `Month`, `Day`, `HOY_0based`|
+| Room geometry and exposure | `Room_Area_m2`, `Glass_Area_m2`, `Orientation_X_model`, `Orientation_Y_model`, `Solar_Obstruction_Ratio` |
+| Time and candidate angle | `DOY_1based`, `Hour`, `PVSD_Angle_deg` |
+| Weather and solar position | `EPW_GHI_Wh_m2`, `EPW_DNI_Wh_m2`, `EPW_DHI_Wh_m2`, `Solar_Altitude_mid_deg`, `Solar_Azimuth_mid_deg` |
+| Additional field for q, introduced in v9 | `Annual_Incident_Shaded_kWh_m2` |
+| Targets | `E_mean_lux`, `E_P10_lux`, `F_300_fraction`, `F_UDI_fraction`, `PV_AC_kWh` |
+| Split and indexing metadata | `Room_ID`, `Sample_Role` (`TRAIN` or `TEST`), `Month`, `Day`, `HOY_0based` |
 
-元数据不作为模型特征；`DOY_1based`和太阳方位角采用sin/cos编码。除预测目标本身的训练标签变换外，不使用真实采光结果构造输入。
+The regressors exclude the metadata and all simulated outcomes from their inputs. Trial 0.2 accepts 13 numeric fields per room-hour and generates the angle internally. The [input guide](docs/trial_v0_2_usage.md#input-fields) lists units and valid ranges.
 
-## 特征
+## Feature engineering
 
-|特征组|编码后列数|定义|
+The [feature builder](scripts/methods.py) encodes day of year and solar azimuth with sine and cosine pairs. These two replacements expand the 13 baseline fields, including angle, into 15 columns.
+
+| Set | Columns | Construction |
 |---|---:|---|
-|F0|15|13个原始输入，经周期编码|
-|F1|21|F0加DNI太阳方向分量u、v，以及它们与模型朝向X/Y的交互|
-|F2|24|F1加q、q×DHI、q×DNI×cos(太阳高度角)|
-|B|30|F2加6个百叶角度与窗地比、q、DNI、DHI的交互|
+| F0 | 15 | Baseline after cyclic encoding |
+| F1 | 21 | F0 plus u, v and their four products with the two room orientation components |
+| F2 | 24 | F1 plus q, q × DHI and q × DNI × cos(altitude) |
+| B | 30 | F2 plus six interactions between louver angle and room or radiation features |
 
-`u = DNI × cos(高度角) × sin(方位角)`，`v = DNI × cos(高度角) × cos(方位角)`。
+DNI is direct normal irradiation, DHI is diffuse horizontal irradiation and GHI is global horizontal irradiation. The direction terms use solar altitude and azimuth in radians.
 
-`q = (玻璃面积 / 房间面积) × (年度受遮挡入射辐射 / 100)`，要求有限且大于0。q是经验尺度，不是已验证的采光或PV物理系数。地理北旋转、EPW来源、小时对齐和百叶角度定义仍未完整核实，因此方向交互不解释为已确认的物理入射角。
+```text
+u = DNI × cos(altitude) × sin(azimuth)
+v = DNI × cos(altitude) × cos(azimuth)
+r = Glass_Area_m2 / Room_Area_m2
+q = r × (Annual_Incident_Shaded_kWh_m2 / 100)
+a = PVSD_Angle_deg / 90
+B additions = a × r, a² × r, a × q, a² × q, a × DNI, a × DHI
+```
 
-## 模型与目标处理
+The reference irradiation for q is 100 kWh/m². This empirical scale must be finite and positive. A model can use q as a feature, divide the training target by q, or do both. The table below identifies which variants normalize the target.
 
-|版本|方案|方法|
+The original weather file, hourly alignment, model rotation relative to geographic north and louver angle convention still need confirmation. We use the direction terms as statistical features. Interpreting them as physical incidence angles would require those checks.
+
+## Models and target transformations
+
+Each output has its own fitted parameters. Spline models can share a matrix factorization while retaining separate coefficients and losses for each output. The [full configuration table](RESULTS.md#models-by-output) lists the estimator for every output.
+
+| Round | Method | Features, estimator and target |
 |---|---|---|
-|v8|T0/T1|F0/F1；平均照度用XGBoost log1p；P10用配套Random Forest均值及相对P10；两项比例与PV用HistGB直接回归|
-|v8|S0/S1|F0/F1；样条＋Ridge；平均照度log1p，P10相对回归，比例及PV直接回归|
-|v8|S1_direct|仅P10，用asinh直接回归对照|
-|v9|A/B/C|XGBoost L1；A用F1，B用F2，C用F2及y/q标签，并按q/训练均值(q)加权|
-|v10|X0/Xq/S0/Sq|F2；X为XGBoost平方误差、S为样条Ridge；分别用log1p(y)或log1p(y/q)|
-|v11|A0/Aq/B0/Bq|样条Ridge，A用F2、B用角度交互特征；log1p(y)或log1p(y/q)，采用联合稳定性选参|
-|v11|CA/CB|对应0/q分支恢复原单位并约束后，固定等权平均|
+| v8 | T0 / T1 | F0 / F1. XGBoost on log-transformed mean illuminance, paired random forests for relative P10 and separate histogram gradient boosting (HistGB) models for F300, FUDI and PV. |
+| v8 | S0 / S1 | F0 / F1. Splines with Ridge regression. Log-transformed mean illuminance, relative P10 and original-scale fractions and PV. |
+| v8 | S1_direct | F1. A P10-only spline Ridge comparison using `asinh(P10)`. |
+| v9 | A / B / C | XGBoost with absolute error loss. A uses F1 and B uses F2. C uses F2 with `y/q` and sample weights `q / mean(q)` computed on the training fold. |
+| v10 | X0 / Xq / S0 / Sq | F2. X uses XGBoost with squared error loss and S uses spline Ridge. Suffix 0 fits `log1p(y)` and suffix q fits `log1p(y/q)`. |
+| v11 | A0 / Aq / B0 / Bq | Spline Ridge with F2 for A and angle interactions for B. The target transforms follow v10. Selection considers both room and orientation errors. |
+| v11 | CA / CB | Equal-weight averages of A0 and Aq, or B0 and Bq, after restoring units and enforcing bounds. |
 
-v9–v11新增P10均为直接回归；不调用真实平均照度。v8相对P10为`预测比例 × (配套预测均值+1)`，两组件在同一训练折拟合，使用P10选定的同一个lambda；不能换成另一版本的均值模型。
+**Relative P10.** The v8 relative method learns a companion mean illuminance and a ratio, `P10 / (mean + 1 lux)`. Both components use the same training fold. At inference, the predicted ratio is multiplied by the companion mean prediction plus 1 lux. For spline Ridge, both components use the regularization selected for P10. The separately reported mean model plays no role in this calculation. The additional P10 fits in v9–v11 use direct regression.
 
-所有输出分别选参。比例输出限制在[0,1]，照度及PV限制为非负；融合在各分支逆变换和范围约束之后进行。q归一化的效果按输出分别比较。
+**Target recovery.** We invert `log1p` with `expm1` and `asinh` with `sinh`, then multiply by q where target normalization applies. We clip fractions to [0, 1] and impose a lower bound of zero on illuminance and PV. The v11 averages use the bounded predictions in their original units.
 
-## 验证与参数选择
+**Splines.** The pipeline expands hour, GHI, DNI, DHI, solar altitude and louver angle with cubic splines using four uniform knots, linear extrapolation and no bias term. It standardizes the resulting design matrix. Each fold fits its own preprocessing. [Tree parameters](configs/tree_parameters.json) include the random seed, 2026.
 
-- 外层留一房间：每次完整留出一个房间的全部时间及角度，7折。
-- 外层留一朝向：posX={BM223}，negY={BM432,BM441,LM608}，posY={BM522,BM608,LM703}。posX与BM223房间折复用，因此两类验证共9个唯一拟合任务。
-- v8–v10：在外层训练房间内部做GroupKFold(3)，以原单位、房间等权MAE选参。v8树模型沿用固定参数；XGBoost深度3/5；Ridge lambda为0.01/0.1，alpha=lambda×当前拟合行数。
-- v11：内部留房间加可行的留朝向折，lambda为0.01/0.1/1。`J=max(MR,MD)+0.25×max(WR,WD)`；M是房间等权均值，W是最差房间MAE；不能保持至少2个训练房间的方向折排除。
-- 参数同分时，树选较浅深度、Ridge选较大lambda。预处理仅拟合当前训练折。全7房间最终拟合仍只用开发房间选择参数。
-- 候选模型及其参数、权重均在测试评分前固定。当前最终方法在评分后按每项输出的测试平均MAE最低选择，详见[结果说明](RESULTS.md)。测试房间未参与参数拟合或超参数搜索；这次方法选择已参考测试标签，不属于独立盲测。经批准，五个已有估计器已整合为[试用版0.2](docs/trial_v0_2_usage.md)，0.1保留回退，没有重新训练。
+## Validation and parameter selection
 
-样条对Hour、GHI、DNI、DHI、太阳高度角、百叶角度建基：4个均匀结点、三次样条、线性外推、不含偏置，再标准化。树参数和随机种子2026在配置中保留。
+### Outer validation
 
-## 评价指标与局限
+| Protocol | Rooms held out in each fold | Training rooms | Folds |
+|---|---|---:|---:|
+| Leave one room out (LORO) | Each development room in turn | 6 | 7 |
+| Leave one orientation out (LOO) | One model-axis orientation group in turn | 4 or 6 | 3 |
 
-MAE、RMSE、R²均先逐房间计算。汇总MAE是房间等权平均，最差MAE是最大房间MAE；留一朝向结果也按7房间汇总，并非三个朝向等权。恒定标签的R²为空，不人为设为0。
+The orientation groups are `posX` (BM223), `negY` (BM432, BM441, LM608) and `posY` (BM522, BM608, LM703). Holding out `posX` uses the same split as holding out BM223. Reusing that fit leaves nine distinct outer splits. The outer validation rooms contribute only to scoring in that fold.
 
-照度MAE单位为lux；比例MAE以fraction或乘100后的百分点表示；PV为每条小时记录的kWh误差。五项MAE按各自单位分别报告。
+### Inner validation
 
-开发集已用于多轮方法迭代，历史测试结果也影响了后续研究方向。三个测试房间未参与训练或调参，但已被多次评估，因此本次结果属于留出集复评。数据仅覆盖10个房间，跨房间泛化的证据仍有限。各轮实验均使用现有模拟数据。
+- **v8–v10.** The v8 tree estimators have fixed parameters. For tunable candidates we run three-fold `GroupKFold` by room inside the outer training set. We choose the lowest equally weighted room MAE in the original units. XGBoost tests depths 3 and 5. Ridge tests λ of 0.01 and 0.1, with `alpha = λ × number of training rows`.
+- **v11.** Inner validation holds out one room at a time and also one orientation group when at least two training rooms remain. Ridge tests λ of 0.01, 0.1 and 1. We minimize `max(MR, MD) + 0.25 × max(WR, WD)`. M is mean room MAE and W is worst-room MAE. R and D refer to the room and direction folds. If no direction split is feasible, the score reduces to `MR + 0.25 × WR`.
+- **Ties and final fits.** Ties favor the shallower tree or the larger Ridge penalty. We repeat selection using the seven development rooms for the all-room fit and freeze each candidate before scoring the test rooms.
+
+Trial 0.2 reuses the fitted candidate with the lowest observed mean test MAE for each output. The [released interface](docs/trial_v0_2_usage.md) also supports trial 0.1.
+
+## Scoring and scope
+
+We calculate MAE, RMSE, R² and bias separately for each room. Mean MAE gives each room equal weight. Worst-room MAE is the largest room MAE. Orientation results average over the seven individual rooms, so a group with three rooms contributes three times the weight of a group with one room. R² is blank for constant targets.
+
+Illuminance errors use lux. Multiplying a fractional error by 100 gives percentage points. PV errors use kWh per hourly record, with Wh used in the comparison chart. Each output retains its own unit.
+
+The seven development rooms informed multiple rounds of model changes. The three test rooms also informed the final selection. The [December experiments](RESULTS.md#december-experiments) use the same simulations to examine error concentration, feature choices and angle decisions. Evidence for transfer beyond these ten rooms remains limited.
