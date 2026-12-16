@@ -1,4 +1,4 @@
-# prediction model - PVSD
+# Prediction model - PVSD
 
 For a given room and hour, the Tower A model predicts indoor daylight and photovoltaic (PV) energy at **0°, 30°, 60° and 90°**. Each angle produces five estimates. The default Python interface loads the five fitted regressors in trial 0.2. The [LouverLens workspace](../User%20Interface%20of%20LouverLens/README.md) lets you compare the four angles and apply a preference rule.
 
@@ -9,7 +9,7 @@ For a given room and hour, the Tower A model predicts indoor daylight and photov
 Open a terminal in the repository root and enter the model folder. All commands and Python examples below use this folder as the working directory.
 
 ```bash
-cd "prediction model - PVSD"
+cd "Prediction model - PVSD"
 ```
 
 With Conda installed, create the environment once. If you already have the project environment, skip the first command. The example uses the bundled trial 0.2 models.
