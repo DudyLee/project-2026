@@ -8,7 +8,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
-import methods as M
+from . import methods as M
 
 
 def now():return datetime.now(timezone.utc).isoformat()

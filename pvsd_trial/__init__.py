@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse
 import json
 import sys
-from pvsd_trial_v0_2 import (ANGLES, RAW_FEATURES, INPUT_FEATURES, ROOM_FEATURES, TARGETS,
+from .trial_v0_2 import (ANGLES, RAW_FEATURES, INPUT_FEATURES, ROOM_FEATURES, TARGETS,
     FRACTIONS, IDENTIFIERS, encode_inputs, predict_target, sha256, read_conditions)
 
 ROOT = Path(__file__).resolve().parent
@@ -26,10 +26,10 @@ class TrialPredictor:
         if chosen=="0.1.0":
             if bim_path is not None:
                 raise ValueError("0.1 preserves its original full-input interface; BIM lookup requires 0.2")
-            from pvsd_trial_v0_1 import TrialPredictor as Legacy
+            from .trial_v0_1 import TrialPredictor as Legacy
             self._predictor=Legacy(model_dir)
         elif chosen=="0.2.0":
-            from pvsd_trial_v0_2 import TrialPredictor as Current
+            from .trial_v0_2 import TrialPredictor as Current
             self._predictor=Current(model_dir,bim_path=bim_path)
         else:
             raise ValueError("Unsupported model version")
@@ -74,6 +74,3 @@ def main(argv=None):
         print(f"Input/model error: {exc}",file=sys.stderr)
         return 2
     return 0
-
-if __name__=="__main__":
-    raise SystemExit(main())
