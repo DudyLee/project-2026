@@ -72,3 +72,7 @@ __pycache__/
 
 # Local link to the separate project report repository.
 !/BIM26-Project-Report
+
+# Final project submission files.
+!/Group 03 Final Project Submission/
+/Group 03 Final Project Submission/**/.DS_Store
