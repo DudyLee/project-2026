@@ -228,6 +228,7 @@ class WorkspaceTests(IsolatedAsyncioTestCase):
 
     async def test_model_matches_checked_in_sample(self):
         path = Path(__file__).resolve().parent / "fixtures" / "expected_trial_v0_2.csv"
+        # path = Path(__file__).resolve().parents[2] / "pvsd_trial" / "examples" / "trial_v0_2" / "expected_output.csv"
         with path.open(encoding="utf-8-sig", newline="") as stream:
             expected = list(csv.DictReader(stream))
         async with app.router.lifespan_context(app):

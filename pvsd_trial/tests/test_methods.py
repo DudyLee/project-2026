@@ -1,12 +1,9 @@
 """Small mathematical/split checks; no experiment training or private inputs."""
-from pathlib import Path
-import sys
 import unittest
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import methods as M
+from pvsd_trial.scripts import methods as M
 
 
 def sample():

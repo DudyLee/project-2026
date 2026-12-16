@@ -7,7 +7,7 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from scripts.methods import STUDY
+from .methods import STUDY
 
 DEV, TEST = STUDY["development_rooms"], STUDY["excluded_test_rooms"]
 SHORT = {
