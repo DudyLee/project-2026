@@ -1,6 +1,6 @@
 """Replay the December study from the shared CSV and the released 0.2 package.
 
-Run from the repository root with python -m pvsd_trial.scripts.december_study.
+Run python -m scripts.december_study from the prediction model - PVSD folder.
 Only the seven development rooms participate in any fit.
 """
 
@@ -13,7 +13,7 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 from xgboost import XGBRegressor
 
-from ..trial_v0_2 import INPUT_FEATURES, TrialPredictor
+from pvsd_trial.trial_v0_2 import INPUT_FEATURES, TrialPredictor
 from . import december_metrics as metrics
 from . import methods as M
 

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
-from pvsd_trial.scripts import methods as M
+from scripts import methods as M
 
 
 def sample():

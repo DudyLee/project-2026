@@ -6,12 +6,13 @@ param(
     [switch]$Overwrite
 )
 $ErrorActionPreference = 'Stop'
-$projectRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$modelRoot = Split-Path -Parent $PSScriptRoot
+$projectRoot = Split-Path -Parent $modelRoot
 $inputAbsolute = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InputPath)
 $outputAbsolute = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 $environmentRoot = Join-Path $projectRoot '.conda\envs\pvsd-ml-v1'
 $pythonExe = Join-Path $environmentRoot 'python.exe'
-if (-not (Test-Path -LiteralPath $pythonExe)) { throw "Project conda environment missing. See pvsd_trial/docs/trial_v0_2_usage.md." }
+if (-not (Test-Path -LiteralPath $pythonExe)) { throw "Project conda environment missing. See docs/trial_v0_2_usage.md in the model folder." }
 $oldPath = $env:PATH
 $oldUtf8 = $env:PYTHONUTF8
 try {
@@ -24,7 +25,7 @@ try {
         $arguments += @('--bim', $bimAbsolute)
     }
     if ($Overwrite) { $arguments += '--overwrite' }
-    Push-Location -LiteralPath $projectRoot
+    Push-Location -LiteralPath $modelRoot
     try {
         & $pythonExe @arguments
         if ($LASTEXITCODE -ne 0) { throw "Prediction failed (exit $LASTEXITCODE). See error above." }

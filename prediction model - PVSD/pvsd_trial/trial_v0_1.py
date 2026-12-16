@@ -20,7 +20,7 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 
 VERSION = "0.1.0"
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "models/trial_v0_1"
 ANGLES = [0, 30, 60, 90]
 PROTECTED_ROOMS = {"BM532", "BM702", "BMG26"}

@@ -43,10 +43,12 @@
 /models/trial_v0_2/*
 !/examples/trial_v0_2/
 /examples/trial_v0_2/*
-!/__init__.py
-!/__main__.py
-!/trial_v0_1.py
-!/trial_v0_2.py
+!/pvsd_trial/
+/pvsd_trial/*
+!/pvsd_trial/__init__.py
+!/pvsd_trial/__main__.py
+!/pvsd_trial/trial_v0_1.py
+!/pvsd_trial/trial_v0_2.py
 !/scripts/predict_trial.ps1
 !/docs/trial_v0_2_usage.md
 !/models/trial_v0_1/model.joblib
